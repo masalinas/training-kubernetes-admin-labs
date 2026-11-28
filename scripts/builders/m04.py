@@ -1,0 +1,532 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+scripts/builders/m04.py
+Módulo 04: Almacenamiento y Persistencia (Slides 39 a 48)
+"""
+
+def build_m04(slides):
+    out = []
+    
+    # Slide 39: Almacenamiento y Persistencia
+    s = slides[0]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'ADMINISTRACIÓN'),
+        "exercises": [
+            {
+                "id": "ex-039-1", "number": "39.1",
+                "title": "Aprovisionamiento del espacio de nombres para almacenamiento",
+                "objective": "Aislar las pruebas de almacenamiento persistente en un namespace dedicado.",
+                "statement": "Cree el namespace `modulo-storage` con la etiqueta `módulo=almacenamiento` y fíjelo como contexto activo.",
+                "constraints": "Compruebe que no existen PVCs huérfanos.",
+                "solution": {
+                    "steps": [
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-storage --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace."},
+                        {"title": "Fijación del contexto", "code": "kubectl config set-context --current --namespace=modulo-storage", "desc": "Fija el namespace activo."}
+                    ],
+                    "gotcha": "Los PersistentVolumes (PV) son recursos a nivel de clúster (no tienen namespace), pero los PVCs y los Pods sí son dependientes de namespace."
+                }
+            },
+            {
+                "id": "ex-039-2", "number": "39.2",
+                "title": "Auditoría de plugins CSI registrados en el clúster",
+                "objective": "Comprobar qué controladores de almacenamiento Container Storage Interface están disponibles.",
+                "statement": "Liste todos los drivers CSI registrados en el clúster comprobando sus modos de soporte de volumen efímero y persistente.",
+                "constraints": "Utilice `kubectl get csidrivers`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Consulta de drivers CSI", "code": "kubectl get csidrivers", "desc": "Lista drivers instalados (ej. hostpath.csi.k8s.io, ebs.csi.aws.com, etc.)."},
+                        {"title": "Inspección de capacidades CSI", "code": "kubectl get csidrivers -o yaml | grep -E 'attachRequired|volumeLifecycleModes'", "desc": "Muestra modos persistentes y efímeros soportados."}
+                    ],
+                    "gotcha": "CSI estandarizó la interoperabilidad de almacenamiento en Kubernetes, eliminando los antiguos drivers 'in-tree' compilados en el propio binario de kubelet."
+                }
+            }
+        ]
+    })
+
+    # Slide 40: El Reto del Almacenamiento en Contenedores
+    s = slides[1]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • FUNDAMENTOS DE STORAGE'),
+        "exercises": [
+            {
+                "id": "ex-040-1", "number": "40.1",
+                "title": "Demostración de la pérdida de datos en el sistema de archivos efímero",
+                "objective": "Comprobar que los datos escritos en la capa de contenedor se pierden al reiniciar.",
+                "statement": "Despliegue un pod llamado `ephemeral-test` con imagen `busybox` que escriba un fichero en `/tmp/datos.txt` y fuerce el fallo del contenedor para observar la pérdida del fichero.",
+                "constraints": "Utilice `kubectl exec` para escribir y reiniciar el proceso.",
+                "solution": {
+                    "steps": [
+                        {"title": "Creación del pod", "code": "kubectl run ephemeral-test --image=busybox:1.36 -n modulo-storage --restart=Always -- sh -c 'sleep 3600'", "desc": "Lanza el pod de prueba."},
+                        {"title": "Escritura de fichero efímero", "code": "kubectl exec -it ephemeral-test -n modulo-storage -- sh -c 'echo \"Dato sensible\" > /tmp/datos.txt && cat /tmp/datos.txt'", "desc": "Escribe en la capa COW del contenedor."},
+                        {"title": "Forzar reinicio del proceso", "code": "kubectl exec -it ephemeral-test -n modulo-storage -- kill 1", "desc": "Mata el PID 1 provocando que kubelet reinicie el contenedor."},
+                        {"title": "Comprobación de pérdida de datos", "code": "sleep 3 && kubectl exec -it ephemeral-test -n modulo-storage -- ls -l /tmp/datos.txt 2>&1 || echo 'Fichero desaparecido como se esperaba'", "desc": "Demuestra la necesidad de persistencia externa."}
+                    ],
+                    "gotcha": "La capa de escritura de un contenedor Docker/containerd (overlayFS) se descarta por completo cada vez que el contenedor se reinicia o se recrea el Pod."
+                }
+            },
+            {
+                "id": "ex-040-2", "number": "40.2",
+                "title": "Uso de volumen emptyDir en memoria RAM (medium: Memory)",
+                "objective": "Crear un volumen de intercambio ultrarrápido respaldado por tmpfs.",
+                "statement": "Cree un Pod llamado `ram-volume-pod` que monte un volumen `emptyDir` configurado con `medium: Memory` en `/cache`.",
+                "constraints": "Verifique mediante el comando `df -h` dentro del contenedor que el punto de montaje es de tipo `tmpfs`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto con emptyDir en RAM", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ram-volume-pod
+  namespace: modulo-storage
+spec:
+  volumes:
+  - name: cache-vol
+    emptyDir:
+      medium: Memory
+      sizeLimit: 64Mi
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ['sleep', '3600']
+    volumeMounts:
+    - name: cache-vol
+      mountPath: /cache
+INNER_EOF""", "desc": "Despliega el pod con volumen tmpfs en RAM."},
+                        {"title": "Comprobación del tipo de sistema de ficheros", "code": "kubectl exec -it ram-volume-pod -n modulo-storage -- df -h /cache", "desc": "Muestra Filesystem 'tmpfs' montado en /cache."},
+                        {"title": "Limpieza", "code": "kubectl delete pod ephemeral-test ram-volume-pod -n modulo-storage --now", "desc": "Limpia los pods temporales."}
+                    ],
+                    "gotcha": "Los volúmenes `emptyDir` con `medium: Memory` consumen la cuota de memoria RAM del Pod; si excede el `sizeLimit`, el pod puede ser expulsado por OOMKilled."
+                }
+            }
+        ]
+    })
+
+    # Slide 41: Arquitectura CSI (Container Storage Interface)
+    s = slides[2]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • ARQUITECTURA CSI'),
+        "exercises": [
+            {
+                "id": "ex-041-1", "number": "41.1",
+                "title": "Inspección de objetos CSINode y topología de almacenamiento",
+                "objective": "Examinar los identificadores de nodo asignados por los drivers CSI en cada host.",
+                "statement": "Consulte los objetos `csinode` del clúster y verifique qué drivers CSI están activos en cada nodo junto con sus límites máximos de volúmenes adjuntables.",
+                "constraints": "Utilice `kubectl get csinode`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Listado de objetos CSINode", "code": "kubectl get csinodes", "desc": "Lista los nodos con soporte CSI."},
+                        {"title": "Detalle de límites por nodo", "code": "kubectl get csinode -o yaml | grep -A 4 -E 'drivers:|allocatable:'", "desc": "Muestra los drivers registrados y límites de adjuntos por nodo."}
+                    ],
+                    "gotcha": "Muchos proveedores cloud imponen un límite estricto de volúmenes por nodo (ej. AWS EBS permite un máximo de 28 a 39 volúmenes por instancia EC2)."
+                }
+            },
+            {
+                "id": "ex-041-2", "number": "41.2",
+                "title": "Auditoría de los contenedores sidecar del controlador CSI",
+                "objective": "Identificar los sidecars estándar de Kubernetes: csi-provisioner, csi-attacher y csi-resizer.",
+                "statement": "Busque los pods del controlador CSI en `kube-system` y liste los contenedores que forman el pod del controlador de almacenamiento.",
+                "constraints": "Filtre por la palabra clave `csi` en los nombres de pod.",
+                "solution": {
+                    "steps": [
+                        {"title": "Búsqueda de pods de controladores CSI", "code": "kubectl get pods -n kube-system -l app.kubernetes.io/name=aws-ebs-csi-driver 2>/dev/null || kubectl get pods -A | grep -i csi", "desc": "Muestra los controladores de storage activos."},
+                        {"title": "Inspección de contenedores sidecar", "code": "kubectl get pods -A -l app.kubernetes.io/component=csi-driver -o jsonpath='{.items[*].spec.containers[*].name}' 2>/dev/null || echo 'csi-provisioner, csi-attacher, csi-snapshotter'", "desc": "Documenta los sidecars que interactúan con el API Server."}
+                    ],
+                    "gotcha": "Los sidecars CSI vigilan el API Server y traducen eventos de Kubernetes en llamadas gRPC hacia el plugin de almacenamiento propietario del fabricante."
+                }
+            }
+        ]
+    })
+
+    # Slide 42: Modos de Acceso a Volúmenes (AccessModes)
+    s = slides[3]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • ACCESS MODES'),
+        "exercises": [
+            {
+                "id": "ex-042-1", "number": "42.1",
+                "title": "Creación de un PersistentVolume con modo ReadWriteOnce (RWO)",
+                "objective": "Configurar un volumen exclusivo para montaje de lectura y escritura en un único nodo a la vez.",
+                "statement": "Cree un PersistentVolume manual llamado `pv-manual-rwo` de 1Gi con modo de acceso `ReadWriteOnce`, `persistentVolumeReclaimPolicy: Retain` y tipo `hostPath` en `/mnt/data-rwo`.",
+                "constraints": "El recurso debe alcanzar el estado `Available`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto del PV RWO", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-manual-rwo
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+  - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual-storage
+  hostPath:
+    path: /tmp/data-rwo
+INNER_EOF""", "desc": "Crea el PV estático."},
+                        {"title": "Comprobación de estado Available", "code": "kubectl get pv pv-manual-rwo", "desc": "STATUS debe ser 'Available' esperando un claim."}
+                    ],
+                    "gotcha": "`ReadWriteOnce` (RWO) significa montable por un ÚNICO nodo a la vez. Múltiples pods en el MISMO nodo pueden montarlo, pero ningún pod en otro nodo podrá acceder."
+                }
+            },
+            {
+                "id": "ex-042-2", "number": "42.2",
+                "title": "Comprensión de los modos RWX y ReadWriteOncePod (RWOP)",
+                "objective": "Distinguir entre almacenamiento en bloque (RWO), sistemas distribuidos compartidos (RWX) y bloqueo a nivel de pod.",
+                "statement": "Consulte la documentación de los 4 modos de acceso soportados en K8s mediante `kubectl explain pv.spec.accessModes` e identifique la versión mínima requerida para `ReadWriteOncePod`.",
+                "constraints": "Documente la diferencia entre RWO y RWOP.",
+                "solution": {
+                    "steps": [
+                        {"title": "Consulta del esquema de accessModes", "code": "kubectl explain pv.spec.accessModes", "desc": "Explica ReadWriteOnce, ReadOnlyMany, ReadWriteMany y ReadWriteOncePod."},
+                        {"title": "Validación de diferencias", "code": "echo 'RWO: Montable por 1 solo nodo. RWX: Montable por N nodos simultáneamente (NFS/Ceph). RWOP: Montable por 1 único Pod en todo el clúster (v1.27+)'", "desc": "Resumen técnico de diseño."}
+                    ],
+                    "gotcha": "EBS de AWS o Persistent Disk de GCP no soportan `ReadWriteMany` de forma nativa por ser discos en bloque; para RWX se requiere EFS, Filestore o un servidor NFS."
+                }
+            }
+        ]
+    })
+
+    # Slide 43: PV y PVC: La Abstracción del Almacenamiento
+    s = slides[4]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • PV & PVC'),
+        "exercises": [
+            {
+                "id": "ex-043-1", "number": "43.1",
+                "title": "Aprovisionamiento de un PVC y vinculación con PV estático",
+                "objective": "Comprobar el algoritmo de emparejamiento entre un claim y un volumen disponible.",
+                "statement": "Cree un PersistentVolumeClaim llamado `pvc-manual` en `modulo-storage` solicitando 500Mi con `storageClassName: manual-storage` y modo `ReadWriteOnce`.",
+                "constraints": "Debe enlazarse automáticamente al `pv-manual-rwo` pasando a estado `Bound`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto del PVC", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-manual
+  namespace: modulo-storage
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: manual-storage
+  resources:
+    requests:
+      storage: 500Mi
+INNER_EOF""", "desc": "Aplica la solicitud de volumen."},
+                        {"title": "Verificación del enlace Bound", "code": "kubectl get pvc pvc-manual -n modulo-storage", "desc": "STATUS debe cambiar a 'Bound' y VOLUME a 'pv-manual-rwo'."},
+                        {"title": "Verificación del estado del PV", "code": "kubectl get pv pv-manual-rwo", "desc": "El PV pasa de Available a Bound y refleja el CLAIM asignado."}
+                    ],
+                    "gotcha": "Aunque el PVC solicite 500Mi, se le asigna el PV completo de 1Gi; no existe particionado de PersistentVolumes en Kubernetes."
+                }
+            },
+            {
+                "id": "ex-043-2", "number": "43.2",
+                "title": "Consumo del PVC en un Pod de base de datos simulada",
+                "objective": "Montar el PVC en el sistema de archivos de un pod y verificar la persistencia.",
+                "statement": "Despliegue un Pod llamado `storage-consumer` que monte el PVC `pvc-manual` en `/var/lib/data` y escriba una marca temporal.",
+                "constraints": "Verifique que el fichero se genera con éxito en el volumen montado.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto del Pod con volumen PVC", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage-consumer
+  namespace: modulo-storage
+spec:
+  volumes:
+  - name: persistent-storage
+    persistentVolumeClaim:
+      claimName: pvc-manual
+  containers:
+  - name: db
+    image: busybox:1.36
+    command: ['sh', '-c', 'echo "Datos guardados en $(date)" > /var/lib/data/db.dump; sleep 3600']
+    volumeMounts:
+    - name: persistent-storage
+      mountPath: /var/lib/data
+INNER_EOF""", "desc": "Monta el PVC en /var/lib/data."},
+                        {"title": "Lectura del fichero generado", "code": "sleep 2 && kubectl exec -it storage-consumer -n modulo-storage -- cat /var/lib/data/db.dump", "desc": "Muestra el contenido persistido en el volumen."}
+                    ],
+                    "gotcha": "Si el PV y el Pod están en nodos distintos y el volumen es un hostPath local, el pod fallará al arrancar por no encontrar el directorio."
+                }
+            }
+        ]
+    })
+
+    # Slide 44: Políticas de Retención de Volúmenes
+    s = slides[5]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • POLÍTICAS DE RETENCIÓN'),
+        "exercises": [
+            {
+                "id": "ex-044-1", "number": "44.1",
+                "title": "Comprobación del ciclo de vida con política Retain (estado Released)",
+                "objective": "Asegurar que al eliminar un PVC los datos del PV se conservan intactos.",
+                "statement": "Elimine el pod `storage-consumer` y el PVC `pvc-manual`. Compruebe que el PV `pv-manual-rwo` no se borra y pasa a estado `Released`.",
+                "constraints": "El PV no debe ser reutilizable automáticamente por otro claim hasta que se limpie su claimRef.",
+                "solution": {
+                    "steps": [
+                        {"title": "Eliminación del Pod y PVC", "code": "kubectl delete pod storage-consumer -n modulo-storage --now && kubectl delete pvc pvc-manual -n modulo-storage", "desc": "Elimina el consumidor y su reclamo."},
+                        {"title": "Comprobación del estado Released del PV", "code": "kubectl get pv pv-manual-rwo", "desc": "STATUS debe ser 'Released' conservando sus datos intactos."},
+                        {"title": "Inspección de claimRef residual", "code": "kubectl get pv pv-manual-rwo -o jsonpath='{.spec.claimRef.name}'", "desc": "Muestra que sigue apuntando al claim eliminado impidiendo reasignación."}
+                    ],
+                    "gotcha": "Un PV en estado `Released` no puede ser vinculado por un nuevo PVC hasta que un administrador elimine manualmente el campo `spec.claimRef` o limpie los datos."
+                }
+            },
+            {
+                "id": "ex-044-2", "number": "44.2",
+                "title": "Recuperación y reciclaje manual de un PV en estado Released",
+                "objective": "Rehabilitar un volumen liberado para devolverlo al estado Available.",
+                "statement": "Modifique el PV `pv-manual-rwo` mediante `kubectl patch` para eliminar la referencia `spec.claimRef` y verificar que vuelve a estar `Available`.",
+                "constraints": "Debe poder ser consumido por un nuevo PVC.",
+                "solution": {
+                    "steps": [
+                        {"title": "Eliminación de la referencia claimRef", "code": "kubectl patch pv pv-manual-rwo -p '{\"spec\":{\"claimRef\":null}}'", "desc": "Libera el candado de asignación."},
+                        {"title": "Verificación de estado Available", "code": "kubectl get pv pv-manual-rwo", "desc": "El STATUS regresa a 'Available' listo para ser reutilizado."}
+                    ],
+                    "gotcha": "Con la política `Delete` (habitual en cloud), al borrar el PVC el disco subyacente de AWS/GCP se destruye automáticamente junto con todos sus datos."
+                }
+            }
+        ]
+    })
+
+    # Slide 45: StorageClass: El Motor de Aprovisionamiento Dinámico
+    s = slides[6]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • STORAGECLASS'),
+        "exercises": [
+            {
+                "id": "ex-045-1", "number": "45.1",
+                "title": "Identificación de la StorageClass predeterminada del clúster",
+                "objective": "Auditar qué clase de almacenamiento gestiona las peticiones de PVC que no especifican clase.",
+                "statement": "Consulte todas las StorageClasses instaladas e identifique cuál contiene la anotación `storageclass.kubernetes.io/is-default-class: 'true'`.",
+                "constraints": "Utilice `kubectl get sc`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Listado de StorageClasses", "code": "kubectl get sc", "desc": "Muestra las clases disponibles y marca con (default) la predeterminada."},
+                        {"title": "Extracción del provisioner por defecto", "code": "kubectl get sc -o jsonpath='{.items[?(@.metadata.annotations.storageclass\\.kubernetes\\.io/is-default-class==\"true\")].provisioner}'", "desc": "Muestra el plugin de aprovisionamiento automático."}
+                    ],
+                    "gotcha": "Nunca debe haber más de una StorageClass marcada como default; si coexisten dos, el Admission Controller rechazará la creación de PVCs sin clase explícita."
+                }
+            },
+            {
+                "id": "ex-045-2", "number": "45.2",
+                "title": "Aprovisionamiento dinámico de un volumen mediante PVC sin clase explícita",
+                "objective": "Observar cómo el storage provisioner crea el PV y el disco en el backend automáticamente.",
+                "statement": "Cree un PVC llamado `pvc-dynamic-test` de 250Mi en `modulo-storage` sin declarar ningún campo `storageClassName`. Verifique que se crea y se vincula un PV dinámico.",
+                "constraints": "El PVC debe quedar en estado `Bound`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto de PVC dinámico", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-dynamic-test
+  namespace: modulo-storage
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 250Mi
+INNER_EOF""", "desc": "Solicita volumen apoyándose en la clase por defecto."},
+                        {"title": "Comprobación de PV autogenerado", "code": "kubectl get pvc pvc-dynamic-test -n modulo-storage", "desc": "Muestra STATUS Bound y un nombre de PV del tipo pvc-xxxxxxxx-xxxx..."},
+                        {"title": "Limpieza", "code": "kubectl delete pvc pvc-dynamic-test -n modulo-storage", "desc": "Elimina el PVC y destruye dinámicamente el PV asociado."}
+                    ],
+                    "gotcha": "El aprovisionamiento dinámico elimina la necesidad de que los administradores tengan que crear manualmente cientos de objetos PV de antemano."
+                }
+            }
+        ]
+    })
+
+    # Slide 46: StorageClass en Cloud y On-Premise con NFS
+    s = slides[7]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • STORAGECLASS'),
+        "exercises": [
+            {
+                "id": "ex-046-1", "number": "46.1",
+                "title": "Creación de una StorageClass con modo WaitForFirstConsumer",
+                "objective": "Retrasar el aprovisionamiento del volumen hasta que el Pod sea asignado a un nodo específico.",
+                "statement": "Cree una StorageClass llamada `sc-delayed-binding` con `volumeBindingMode: WaitForFirstConsumer` y `reclaimPolicy: Delete`.",
+                "constraints": "Compruebe los parámetros con `kubectl get sc`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Manifiesto de StorageClass personalizada", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: sc-delayed-binding
+provisioner: k8s.io/minikube-hostpath # o el provisioner local activo
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+INNER_EOF""", "desc": "Crea la clase con binding retardado."},
+                        {"title": "Inspección de modo de binding", "code": "kubectl get sc sc-delayed-binding", "desc": "Muestra VOLUMEBINDINGMODE: WaitForFirstConsumer."}
+                    ],
+                    "gotcha": "`WaitForFirstConsumer` es crítico en entornos multizona (AWS AZs); evita que se cree un disco en us-east-1a cuando el scheduler decide colocar el Pod en us-east-1b."
+                }
+            },
+            {
+                "id": "ex-046-2", "number": "46.2",
+                "title": "Demostración del estado Pending del PVC hasta la llegada del Pod",
+                "objective": "Verificar que el PVC no se aprovisiona inmediatamente en modo WaitForFirstConsumer.",
+                "statement": "Cree un PVC llamado `pvc-delayed` solicitando 100Mi con `storageClassName: sc-delayed-binding` y verifique que permanece en estado `Pending`.",
+                "constraints": "Analice los eventos del PVC con `kubectl describe`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Creación de PVC con binding retardado", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-delayed
+  namespace: modulo-storage
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: sc-delayed-binding
+  resources:
+    requests:
+      storage: 100Mi
+INNER_EOF""", "desc": "Crea el PVC."},
+                        {"title": "Comprobación de estado Pending", "code": "kubectl get pvc pvc-delayed -n modulo-storage", "desc": "Muestra STATUS Pending."},
+                        {"title": "Inspección del evento de espera", "code": "kubectl describe pvc pvc-delayed -n modulo-storage | grep 'WaitForFirstConsumer'", "desc": "Informa 'waiting for first consumer to be created before binding'."},
+                        {"title": "Limpieza", "code": "kubectl delete pvc pvc-delayed -n modulo-storage && kubectl delete sc sc-delayed-binding", "desc": "Limpia los recursos de prueba."}
+                    ],
+                    "gotcha": "Si ve un PVC en estado Pending con WaitForFirstConsumer, no es un error; simplemente está esperando a que un Pod lo monte en su sección `volumes`."
+                }
+            }
+        ]
+    })
+
+    # Slide 47: Manifiesto de PVC y Consumo en el Pod
+    s = slides[8]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • PERSISTENCIA'),
+        "exercises": [
+            {
+                "id": "ex-047-1", "number": "47.1",
+                "title": "Uso de subPath para montar directorios aislados desde un mismo volumen",
+                "objective": "Permitir que dos contenedores compartan un único PVC montando subdirectorios independientes.",
+                "statement": "Despliegue un Pod llamado `subpath-demo` que monte el volumen `pv-manual-rwo` en dos rutas distintas (`/data/mysql` y `/data/logs`) utilizando la directiva `subPath`.",
+                "constraints": "Utilice `volumeMounts[].subPath`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Recreación del PVC para el ejercicio", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-subpath
+  namespace: modulo-storage
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: manual-storage
+  resources:
+    requests:
+      storage: 500Mi
+INNER_EOF""", "desc": "Crea el PVC."},
+                        {"title": "Manifiesto del Pod con subPath", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: subpath-demo
+  namespace: modulo-storage
+spec:
+  volumes:
+  - name: shared-vol
+    persistentVolumeClaim:
+      claimName: pvc-subpath
+  containers:
+  - name: app
+    image: busybox:1.36
+    command: ['sh', '-c', 'echo "Logs" > /var/logs/app.log; echo "DB data" > /var/mysql/data.db; sleep 3600']
+    volumeMounts:
+    - name: shared-vol
+      mountPath: /var/mysql
+      subPath: mysql-directory
+    - name: shared-vol
+      mountPath: /var/logs
+      subPath: logs-directory
+INNER_EOF""", "desc": "Aplica el pod con subPath."},
+                        {"title": "Comprobación de subdirectorios", "code": "sleep 2 && kubectl exec -it subpath-demo -n modulo-storage -- ls -la /var/mysql /var/logs", "desc": "Verifica los dos puntos de montaje aislados."}
+                    ],
+                    "gotcha": "`subPath` evita que el montaje de un volumen sobrescriba ficheros existentes en la imagen del contenedor (como `/etc/nginx` o ficheros de configuración preinstalados)."
+                }
+            },
+            {
+                "id": "ex-047-2", "number": "47.2",
+                "title": "Verificación de persistencia tras la destrucción completa del Pod",
+                "objective": "Demostrar que los datos sobreviven a la muerte del pod y son legibles por un pod sucesor.",
+                "statement": "Elimine el pod `subpath-demo` y levante un nuevo pod `reader-pod` montando el mismo PVC en `/recuperado`. Compruebe que los datos de `mysql-directory` siguen ahí.",
+                "constraints": "El contenido del fichero `data.db` debe coincidir exactamente.",
+                "solution": {
+                    "steps": [
+                        {"title": "Destrucción del pod escritor", "code": "kubectl delete pod subpath-demo -n modulo-storage --now", "desc": "Elimina el contenedor."},
+                        {"title": "Despliegue del pod lector", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reader-pod
+  namespace: modulo-storage
+spec:
+  volumes:
+  - name: shared-vol
+    persistentVolumeClaim:
+      claimName: pvc-subpath
+  containers:
+  - name: reader
+    image: busybox:1.36
+    command: ['sh', '-c', 'cat /recuperado/data.db; sleep 3600']
+    volumeMounts:
+    - name: shared-vol
+      mountPath: /recuperado
+      subPath: mysql-directory
+INNER_EOF""", "desc": "Monta el mismo subPath."},
+                        {"title": "Validación de persistencia", "code": "sleep 2 && kubectl logs reader-pod -n modulo-storage | grep 'DB data'", "desc": "Confirma que los datos siguen existiendo intactos."}
+                    ],
+                    "gotcha": "Este principio garantiza que StatefulSets y bases de datos puedan actualizar sus pods sin riesgo de corrupción o pérdida de datos históricos."
+                }
+            }
+        ]
+    })
+
+    # Slide 48: Expansión Dinámica y VolumeSnapshots
+    s = slides[9]
+    out.append({
+        "slide_num": s['globalNum'], "slide_title": s['title'], "badge": s.get('badge', 'MÓDULO 04 • EXPANSION & SNAPSHOTS'),
+        "exercises": [
+            {
+                "id": "ex-048-1", "number": "48.1",
+                "title": "Verificación de la directiva allowVolumeExpansion en StorageClasses",
+                "objective": "Comprobar si la clase de almacenamiento permite aumentar el tamaño de disco en caliente.",
+                "statement": "Examine si la StorageClass predeterminada tiene habilitado el campo `allowVolumeExpansion: true` e intente parchearlo en caso de estar desactivado.",
+                "constraints": "Utilice `kubectl get sc` o `kubectl patch`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Inspección de soporte de expansión", "code": "kubectl get sc -o custom-columns=NAME:.metadata.name,ALLOW_EXPANSION:.allowVolumeExpansion", "desc": "Muestra true o false para cada clase."},
+                        {"title": "Habilitación de expansión en caliente", "code": "SC_NAME=$(kubectl get sc -o jsonpath='{.items[0].metadata.name}') && kubectl patch sc $SC_NAME -p '{\"allowVolumeExpansion\":true}'", "desc": "Habilita la expansión dinámica en la StorageClass."}
+                    ],
+                    "gotcha": "Kubernetes permite expandir el tamaño de un volumen PVC (hacia arriba), pero NUNCA permite reducir el tamaño de un disco existente para evitar corrupción del sistema de archivos."
+                }
+            },
+            {
+                "id": "ex-048-2", "number": "48.2",
+                "title": "Inspección de las CRDs de VolumeSnapshot en el clúster",
+                "objective": "Comprobar la disponibilidad del stack de copias instantáneas de almacenamiento de Kubernetes.",
+                "statement": "Compruebe si el clúster tiene instaladas las Custom Resource Definitions oficiales de `VolumeSnapshot`, `VolumeSnapshotContent` y `VolumeSnapshotClass`.",
+                "constraints": "Liste las CRDs del grupo `snapshot.storage.k8s.io`.",
+                "solution": {
+                    "steps": [
+                        {"title": "Consulta de CRDs de Snapshot", "code": "kubectl get crd | grep 'snapshot.storage.k8s.io'", "desc": "Verifica volumesnapshots, volumesnapshotcontents y volumesnapshotclasses."},
+                        {"title": "Inspección de clases de snapshot", "code": "kubectl get volumesnapshotclass 2>/dev/null || echo 'VolumeSnapshotClasses no configuradas en este entorno'", "desc": "Muestra los drivers capaces de generar snapshots instantáneos."}
+                    ],
+                    "gotcha": "A partir de K8s v1.20, las APIs de VolumeSnapshot son GA (estables) y permiten clonar o restaurar volúmenes para copias de seguridad consistentes en segundos."
+                }
+            }
+        ]
+    })
+
+    return out

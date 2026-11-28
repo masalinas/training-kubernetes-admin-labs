@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+scripts/generate_lab_pdf.py
+Compiles 214 slide-aligned Kubernetes administration exercises and solutions
+into a publication-grade PDF manual with hierarchical bookmarks and cross-links.
+"""
+
+import os
+import sys
+import shutil
+import subprocess
+import html
+import re
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+WORKSPACE_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
+DOCS_DIR = os.path.join(WORKSPACE_DIR, "docs")
+DIST_DIR = os.path.join(WORKSPACE_DIR, "dist")
+HTML_OUTPUT_PATH = os.path.join(DOCS_DIR, "kubernetes-administracion-laboratorios.html")
+PDF_OUTPUT_PATH = os.path.join(DIST_DIR, "kubernetes-administracion-laboratorios.pdf")
+
+sys.path.insert(0, BASE_DIR)
+from styles import CSS_STYLES
+from data.registry import ALL_MODULES, validate_catalog
+
+def format_code(text):
+    """Formats code blocks safely."""
+    return html.escape(text.strip())
+
+def generate_unified_html():
+    """Generates the full HTML for both Enunciados and Soluciones."""
+    h = []
+    h.append("<!DOCTYPE html>")
+    h.append("<html lang='es'>")
+    h.append("<head><meta charset='UTF-8'><title>Kubernetes Administración - Cuaderno de Laboratorio & Solucionario</title>")
+    h.append(f"<style>{CSS_STYLES}</style></head><body>")
+
+    # =========================================================================
+    # 1. Portada del Cuaderno
+    # =========================================================================
+    h.append("<div class='cover' id='cover'>")
+    h.append("<span class='badge-k8s'>Programa Oficial de Capacitación Práctica</span>")
+    h.append("<h1>KUBERNETES<br><span>ADMINISTRACIÓN</span></h1>")
+    h.append("<div class='subtitle'>Cuaderno Práctico de Laboratorio • 214 Micro-Ejercicios y Solucionario Técnico Paso a Paso</div>")
+    h.append("<div class='cover-meta'>")
+    h.append("<div class='meta-item'><div class='meta-label'>Versión Target</div><div class='meta-val'>Kubernetes v1.31 / v1.32</div></div>")
+    h.append("<div class='meta-item'><div class='meta-label'>Estructura Dual</div><div class='meta-val'>Parte I: Enunciados • Parte II: Soluciones</div></div>")
+    h.append("<div class='meta-item'><div class='meta-label'>Total Ejercicios</div><div class='meta-val'>214 Tareas Guiadas (2 por Diapositiva)</div></div>")
+    h.append("<div class='meta-item'><div class='meta-label'>Entornos de Práctica</div><div class='meta-val'>Minikube / Kind & Kubeadm Multi-Node</div></div>")
+    h.append("</div>")
+    h.append("<div style='margin-top: 30px; display: flex; gap: 12px;'>")
+    h.append("<a href='#student-guide' class='link-btn' style='font-size: 8.5pt; padding: 6px 12px;'>Guía del Alumno &rarr;</a>")
+    h.append("<a href='#toc' class='link-btn' style='font-size: 8.5pt; padding: 6px 12px;'>Índice General &rarr;</a>")
+    h.append("<a href='#divider-solutions' class='link-btn link-btn-sol' style='font-size: 8.5pt; padding: 6px 12px;'>Ir al Solucionario &rarr;</a>")
+    h.append("</div>")
+    h.append("</div>")
+
+    # =========================================================================
+    # 2. Guía del Alumno y Preparación de Entorno
+    # =========================================================================
+    h.append("<div class='page-break' id='student-guide'>")
+    h.append("<div class='section-banner'><h2>Guía del Alumno y Metodología de Prácticas</h2><p>Instrucciones de trabajo, atajos de terminal y recomendaciones didácticas</p></div>")
+    h.append("<div class='card-exercise'>")
+    h.append("<h3>Cómo utilizar este cuaderno de laboratorio</h3>")
+    h.append("<div class='exercise-body'>")
+    h.append("<p>Este manual está concebido como el complemento práctico indispensable de las 107 diapositivas del curso <strong>Kubernetes Administración</strong>. Para cada diapositiva se plantean <strong>dos ejercicios sencillos y directos</strong>:</p>")
+    h.append("<ul>")
+    h.append("<li><strong>Ejercicio A.1 (Diagnóstico o comando imperativo rápido):</strong> Diseñado para afianzar el concepto nuclear mediante una consulta directa con <code>kubectl</code>.</li>")
+    h.append("<li><strong>Ejercicio A.2 (Escenario declarativo o prueba en caliente):</strong> Despliegue de un manifiesto YAML o verificación de resiliencia del clúster.</li>")
+    h.append("</ul>")
+    h.append("<p><strong>Estrategia pedagógica:</strong> Intente resolver cada ejercicio de forma autónoma en su clúster antes de consultar la solución. Al final del cuaderno dispone del <em>Solucionario Técnico</em> con los comandos exactos, manifiestos YAML y comprobaciones de éxito. Cada ejercicio contiene un botón de acceso directo a su solución correspondiente.</p>")
+    h.append("</div></div>")
+
+    h.append("<div class='callout-warning'>")
+    h.append("<strong>Atajos recomendados para su terminal de prácticas:</strong><br>")
+    h.append("<code>alias k=kubectl</code><br>")
+    h.append("<code>source &lt;(kubectl completion bash) && complete -F __start_kubectl k</code><br>")
+    h.append("<code>export do='--dry-run=client -o yaml'</code> (Genera manifiestos YAML limpios al instante)")
+    h.append("</div>")
+    h.append("</div>") # Fin student guide
+
+    # =========================================================================
+    # 2.5 Índice General y Mapa de Contenidos
+    # =========================================================================
+    h.append("<div class='page-break' id='toc'>")
+    h.append("<div class='section-banner'><h2>Índice General y Mapa de Contenidos</h2><p>Distribución de los 11 Módulos del Curso, 107 Diapositivas y 214 Ejercicios Prácticos</p></div>")
+    h.append("<table class='toc-table'>")
+    h.append("<thead><tr><th>Módulo</th><th>Diapositivas</th><th>Ejercicios</th><th style='text-align:right;'>Acceso Directo</th></tr></thead>")
+    h.append("<tbody>")
+    for mod in ALL_MODULES:
+        info = mod.MODULE_INFO
+        mod_id = info['id']
+        mod_name = info['name']
+        mod_title = info['title']
+        slides = mod.SLIDES_DATA
+        s_start = slides[0]['slide_num']
+        s_end = slides[-1]['slide_num']
+        h.append("<tr>")
+        h.append(f"<td><strong>{mod_name}:</strong> {html.escape(mod_title)}</td>")
+        h.append(f"<td>Slides #{s_start:02d} - #{s_end:02d} ({len(slides)} slides)</td>")
+        h.append(f"<td>{len(slides)*2} ejercicios</td>")
+        h.append(f"<td style='text-align:right;'><a href='#mod-{mod_id}-exercises' class='link-btn'>Enunciados &rarr;</a> <a href='#mod-{mod_id}-solutions' class='link-btn link-btn-sol'>Soluciones &rarr;</a></td>")
+        h.append("</tr>")
+    h.append("</tbody></table>")
+    h.append("</div>") # Fin toc
+
+    # =========================================================================
+    # 3. PARTE I: Cuaderno de Ejercicios (Enunciados)
+    # =========================================================================
+    h.append("<div id='exercises-part'>")
+    h.append("<div class='section-banner'><h2>PARTE I: Cuaderno de Ejercicios de Laboratorio</h2><p>214 Enunciados estructurados correlativamente por Módulos y Diapositivas (#1 a #107)</p></div>")
+
+    for mod in ALL_MODULES:
+        info = mod.MODULE_INFO
+        mod_id = info['id']
+        mod_name = info['name']
+        mod_title = info['title']
+        slides = mod.SLIDES_DATA
+
+        h.append(f"<div id='mod-{mod_id}-exercises' class='page-break'>")
+        h.append(f"<div class='section-banner' style='background: linear-gradient(135deg, #0f172a 0%, {info['color']} 100%);'>")
+        h.append(f"<h2>{mod_name}: {mod_title}</h2><p>Ejercicios Prácticos de Laboratorio ({len(slides)*2} ejercicios)</p></div>")
+
+        for s in slides:
+            s_num = s['slide_num']
+            s_title = s['slide_title']
+            badge = s['badge']
+            exs = s['exercises']
+
+            h.append(f"<div class='slide-group' id='slide-{s_num:03d}'>")
+            h.append(f"<div class='slide-title-bar'>")
+            h.append(f"<h3>Diapositiva #{s_num:02d}: {html.escape(s_title)}</h3>")
+            h.append(f"<span class='slide-badge'>{html.escape(badge)}</span>")
+            h.append(f"</div>")
+
+            for ex in exs:
+                ex_id = ex['id']
+                ex_num = ex['number']
+                ex_title = ex['title']
+                ex_obj = ex['objective']
+                ex_stmt = ex['statement']
+                ex_const = ex.get('constraints', '')
+
+                h.append(f"<div class='card-exercise' id='{ex_id}'>")
+                h.append(f"<div class='card-header'>")
+                h.append(f"<span class='card-title'>Ejercicio {ex_num}: {html.escape(ex_title)}</span>")
+                h.append(f"<a href='#sol-{ex_id}' class='link-btn link-btn-sol'>Ver solución &rarr;</a>")
+                h.append(f"</div>")
+                h.append(f"<div class='exercise-objective'><strong>Objetivo didáctico:</strong> {html.escape(ex_obj)}</div>")
+                h.append(f"<div class='exercise-body'><p>{html.escape(ex_stmt)}</p></div>")
+                if ex_const:
+                    h.append(f"<div class='callout-warning'><strong>Requisitos / Condiciones:</strong> {html.escape(ex_const)}</div>")
+                h.append(f"</div>") # fin card-exercise
+
+            h.append("</div>") # fin slide-group
+
+        h.append("</div>") # fin modulo page-break
+
+    h.append("</div>") # fin exercises-part
+
+    # =========================================================================
+    # 4. PÁGINA SEPARADORA DE SECCIÓN: SOLUCIONARIO
+    # =========================================================================
+    h.append("<div class='divider-page' id='divider-solutions'>")
+    h.append("<span class='badge-k8s badge-sol'>Resolución Exhaustiva y Verificación</span>")
+    h.append("<h1>PARTE II:<br><span>SOLUCIONARIO TÉCNICO</span></h1>")
+    h.append("<p>Resolución detallada de los 214 ejercicios: sintaxis exacta de comandos <code>kubectl</code>, manifiestos declarativos en YAML, comandos de comprobación y gotchas de producción.</p>")
+    h.append("</div>")
+
+    # =========================================================================
+    # 5. PARTE II: Solucionario Técnico Paso a Paso
+    # =========================================================================
+    h.append("<div id='solutions-part'>")
+
+    for mod in ALL_MODULES:
+        info = mod.MODULE_INFO
+        mod_id = info['id']
+        mod_name = info['name']
+        mod_title = info['title']
+        slides = mod.SLIDES_DATA
+
+        h.append(f"<div id='mod-{mod_id}-solutions' class='page-break'>")
+        h.append(f"<div class='section-banner' style='background: linear-gradient(135deg, #064e3b 0%, #047857 100%);'>")
+        h.append(f"<h2>Solucionario • {mod_name}: {mod_title}</h2><p>Resoluciones Técnicas y Verificaciones ({len(slides)*2} soluciones)</p></div>")
+
+        for s in slides:
+            s_num = s['slide_num']
+            s_title = s['slide_title']
+            badge = s['badge']
+            exs = s['exercises']
+
+            h.append(f"<div class='slide-group' id='sol-slide-{s_num:03d}'>")
+            h.append(f"<div class='slide-title-bar' style='border-left-color: #10b981;'>")
+            h.append(f"<h3>Soluciones Diapositiva #{s_num:02d}: {html.escape(s_title)}</h3>")
+            h.append(f"<span class='slide-badge'>{html.escape(badge)}</span>")
+            h.append(f"</div>")
+
+            for ex in exs:
+                ex_id = ex['id']
+                ex_num = ex['number']
+                ex_title = ex['title']
+                sol = ex['solution']
+                steps = sol.get('steps', [])
+                gotcha = sol.get('gotcha', '')
+
+                h.append(f"<div class='card-solution' id='sol-{ex_id}'>")
+                h.append(f"<div class='card-header'>")
+                h.append(f"<span class='card-title' style='color: #065f46;'>Solución {ex_num}: {html.escape(ex_title)}</span>")
+                h.append(f"<a href='#{ex_id}' class='link-btn'>&larr; Volver al enunciado</a>")
+                h.append(f"</div>")
+
+                for idx, st in enumerate(steps, 1):
+                    st_title = st.get('title', f"Paso {idx}")
+                    st_code = st.get('code', '')
+                    st_desc = st.get('desc', '')
+
+                    h.append(f"<div class='sol-step-title'>Paso {idx}: {html.escape(st_title)}</div>")
+                    if st_code:
+                        h.append(f"<pre><code>{format_code(st_code)}</code></pre>")
+                    if st_desc:
+                        h.append(f"<div class='exercise-body' style='margin-bottom: 8px;'><p>{html.escape(st_desc)}</p></div>")
+
+                if gotcha:
+                    h.append(f"<div class='callout-gotcha'><strong>Gotcha Técnico / Explicación:</strong> {html.escape(gotcha)}</div>")
+
+                h.append(f"</div>") # fin card-solution
+
+            h.append("</div>") # fin slide-group
+
+        h.append("</div>") # fin modulo page-break
+
+    h.append("</div>") # fin solutions-part
+
+    h.append("</body></html>")
+    return "\n".join(h)
+
+def add_pdf_bookmarks(pdf_path):
+    """Injects a rich 3-level hierarchical bookmark outline into the PDF using pypdf."""
+    try:
+        import pypdf
+    except ImportError:
+        print("Warning: pypdf not available, skipping outline bookmarks.")
+        return False
+
+    print("Injecting hierarchical PDF outline bookmarks with pypdf...")
+    reader = pypdf.PdfReader(pdf_path)
+    writer = pypdf.PdfWriter()
+    writer.append(reader)
+
+    def get_page(target_id):
+        if not target_id:
+            return None
+        for key in (target_id, "/" + target_id):
+            if key in reader.named_destinations:
+                return reader.get_destination_page_number(reader.named_destinations[key])
+        return None
+
+    # Top-level bookmarks
+    writer.add_outline_item("Portada Institucional", 0)
+
+    p_guide = get_page("student-guide") or 1
+    writer.add_outline_item("Guía del Alumno y Metodología", p_guide)
+
+    p_toc = get_page("toc") or 2
+    writer.add_outline_item("Índice General del Cuaderno", p_toc)
+
+    # PARTE I: Enunciados
+    p_p1 = get_page("exercises-part") or get_page("ex-001-1") or 3
+    root_p1 = writer.add_outline_item("PARTE I: Cuaderno de Ejercicios (214 Tareas)", p_p1)
+
+    for mod in ALL_MODULES:
+        info = mod.MODULE_INFO
+        mod_id = info['id']
+        mod_name = info['name']
+        mod_title = info['title']
+        slides = mod.SLIDES_DATA
+        first_s = slides[0]['slide_num']
+
+        p_mod = get_page(f"mod-{mod_id}-exercises") or get_page(f"ex-{first_s:03d}-1")
+        if p_mod is not None:
+            mod_item = writer.add_outline_item(f"{mod_name}: {mod_title}", p_mod, parent=root_p1)
+            for s in slides:
+                s_num = s['slide_num']
+                s_title = s['slide_title']
+                p_s = get_page(f"slide-{s_num:03d}") or get_page(f"ex-{s_num:03d}-1")
+                if p_s is not None:
+                    writer.add_outline_item(f"Slide #{s_num:02d}: {s_title}", p_s, parent=mod_item)
+
+    # Separador
+    p_first_sol = get_page("sol-ex-001-1") or (len(reader.pages) // 2)
+    p_div = get_page("divider-solutions") or (p_first_sol - 1 if p_first_sol > 0 else 60)
+    writer.add_outline_item("--- SEPARADOR: Solucionario Técnico ---", p_div)
+
+    # PARTE II: Solucionario
+    p_p2 = get_page("solutions-part") or p_first_sol
+    root_p2 = writer.add_outline_item("PARTE II: Solucionario Técnico Paso a Paso", p_p2)
+
+    for mod in ALL_MODULES:
+        info = mod.MODULE_INFO
+        mod_id = info['id']
+        mod_name = info['name']
+        mod_title = info['title']
+        slides = mod.SLIDES_DATA
+        first_s = slides[0]['slide_num']
+
+        p_sol_mod = get_page(f"mod-{mod_id}-solutions") or get_page(f"sol-ex-{first_s:03d}-1")
+        if p_sol_mod is not None:
+            sol_mod_item = writer.add_outline_item(f"Soluciones {mod_name}: {mod_title}", p_sol_mod, parent=root_p2)
+            for s in slides:
+                s_num = s['slide_num']
+                s_title = s['slide_title']
+                p_sol_s = get_page(f"sol-slide-{s_num:03d}") or get_page(f"sol-ex-{s_num:03d}-1")
+                if p_sol_s is not None:
+                    writer.add_outline_item(f"Sol. Slide #{s_num:02d}: {s_title}", p_sol_s, parent=sol_mod_item)
+
+    temp_path = pdf_path + ".tmp"
+    with open(temp_path, "wb") as f_out:
+        writer.write(f_out)
+    os.replace(temp_path, pdf_path)
+    print(f"Successfully injected bookmarks into {pdf_path}")
+    return True
+
+def compile_pdf(html_path, pdf_path):
+    """Compiles the HTML document to PDF using Chrome Headless."""
+    chrome_candidates = [
+        os.environ.get("CHROME_BIN", ""),
+        "/home/miguel/.cache/puppeteer/chrome-headless-shell/linux-151.0.7922.71/chrome-headless-shell-linux64/chrome-headless-shell",
+        "/home/miguel/.cache/puppeteer/chrome-headless-shell/linux-151.0.7922.47/chrome-headless-shell-linux64/chrome-headless-shell",
+        "/home/miguel/.cache/puppeteer/chrome/linux-151.0.7922.71/chrome-linux64/chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser"
+    ]
+    chrome_bin = None
+    for cand in chrome_candidates:
+        if cand and os.path.exists(cand):
+            chrome_bin = cand
+            break
+        if cand and shutil.which(cand):
+            chrome_bin = shutil.which(cand)
+            break
+
+    if not chrome_bin:
+        chrome_bin = "google-chrome"
+
+    print(f"Using Chrome binary: {chrome_bin}")
+
+    cmd = [
+        chrome_bin,
+        "--headless",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--allow-file-access-from-files",
+        "--enable-local-file-accesses",
+        "--user-data-dir=/tmp/chrome-user-data-k8s-labs",
+        "--no-pdf-header-footer",
+        f"--print-to-pdf={pdf_path}",
+        f"file://{html_path}"
+    ]
+
+    print(f"Compiling {html_path} -> {pdf_path}...")
+    if os.path.exists(pdf_path):
+        os.remove(pdf_path)
+
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if res.returncode == 0 and os.path.exists(pdf_path):
+        size_kb = os.path.getsize(pdf_path) / 1024
+        print(f"Raw PDF generated: {pdf_path} ({size_kb:.1f} KB)")
+        add_pdf_bookmarks(pdf_path)
+        final_size_kb = os.path.getsize(pdf_path) / 1024
+        print(f"Final PDF with bookmarks: {pdf_path} ({final_size_kb:.1f} KB)")
+        return True
+    else:
+        print("Error compiling PDF:")
+        print(res.stderr)
+        return False
+
+def main():
+    os.makedirs(DOCS_DIR, exist_ok=True)
+    os.makedirs(DIST_DIR, exist_ok=True)
+
+    print("Step 1: Validating exercise catalog...")
+    stats = validate_catalog()
+    print(f"Validated {stats['modules_count']} modules, {stats['total_slides']} slides, {stats['total_exercises']} exercises.")
+
+    print(f"Step 2: Generating unified HTML document at {HTML_OUTPUT_PATH}...")
+    html_content = generate_unified_html()
+    with open(HTML_OUTPUT_PATH, "w", encoding="utf-8") as f_html:
+        f_html.write(html_content)
+    size_mb = os.path.getsize(HTML_OUTPUT_PATH) / (1024 * 1024)
+    print(f"Saved {HTML_OUTPUT_PATH} ({size_mb:.2f} MB)")
+
+    print(f"Step 3: Compiling PDF to {PDF_OUTPUT_PATH}...")
+    success = compile_pdf(HTML_OUTPUT_PATH, PDF_OUTPUT_PATH)
+    if success:
+        print("\n=======================================================")
+        print(f"SUCCESS: Publication-grade PDF successfully created at:")
+        print(f"  {PDF_OUTPUT_PATH}")
+        print("=======================================================")
+    else:
+        sys.exit(1)
+
+if __name__ == '__main__':
+    main()
