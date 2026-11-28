@@ -32,7 +32,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado con jsonpath",
-                            "code": "kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{\"\\t\"}{.status.nodeInfo.containerRuntimeVersion}{\"\\t\"}{.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'",
+                            "code": "JP='{range .items[*]}{.metadata.name}{\"\\t\"}'\nJP+='{.status.nodeInfo.containerRuntimeVersion}{\"\\t\"}{.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
                             "desc": "Extrae de forma limpia las versiones del runtime y kubelet.",
                         },
                     ],
@@ -49,14 +49,14 @@ SLIDES_DATA = [
                 "solution": {
                     "steps": [
                         {
-                            "title": "Inspección de condiciones de nodo",
-                            "code": "kubectl get nodes -o jsonpath='{range .items[*].status.conditions[*]}{.type}{\"=\\t\"}{.status}{\"\\t\"}{.reason}{\"\\n\"}{end}'",
-                            "desc": "Muestra el estado booleano y razón de cada condición en los nodos.",
+                            "title": "Inspección de condiciones de nodo estructurada",
+                            "code": "JP='{range .items[*]}{\"=== NODO: \"}{.metadata.name}{\" ===\\n\"}'\nJP+='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}{\"\\n\"}{end}'\nJP+='{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
+                            "desc": "Construye la plantilla en la variable JP en líneas compactas para evitar desbordamientos de página y muestra cada nodo con sus condiciones, estado y motivo.",
                         },
                         {
-                            "title": "Validación de estado Ready",
-                            "code": "kubectl get node -o jsonpath='{.items[*].status.conditions[?(@.type==\"Ready\")].status}'",
-                            "desc": "Debe devolver 'True' para todos los nodos activos.",
+                            "title": "Validación de estado Ready por nodo",
+                            "code": "JP='{range .items[*]}{.metadata.name}{\"\\t\"}'\nJP+='{.status.conditions[?(@.type==\"Ready\")].status}{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
+                            "desc": "Muestra de forma tabular el nombre de cada nodo y su estado Ready (debe devolver 'True' para todos los nodos activos).",
                         },
                     ],
                     "gotcha": "Si `DiskPressure` se pone en `True`, el kubelet iniciará inmediatamente la recolección de basura de imágenes y la expulsión de Pods con QoS BestEffort.",
@@ -109,7 +109,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado del taint de control plane",
-                            "code": "kubectl get nodes -o jsonpath='{.items[*].spec.taints[?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'",
+                            "code": "JP='{.items[*].spec.taints[?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'\nkubectl get nodes -o jsonpath=\"$JP\"",
                             "desc": "Debe devolver 'NoSchedule' en un clúster multinodo estándar.",
                         },
                     ],
@@ -140,7 +140,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado de emisores",
-                            "code": "kubectl get events -n kube-system -o custom-columns=TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message | tail -n 10",
+                            "code": "COLS='TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message'\nkubectl get events -n kube-system -o custom-columns=\"$COLS\" | tail -n 10",
                             "desc": "Muestra el componente que originó el evento.",
                         },
                     ],

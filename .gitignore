@@ -1,0 +1,67 @@
+# ==============================================================================
+# Python Bytecode & Cache
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+.env
+
+# Package & Test Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# ==============================================================================
+# Logs & Headless Browser Temp Directories
+# ==============================================================================
+*.log
+/tmp/
+chrome-user-data*
+*.tmp
+
+# ==============================================================================
+# Operating System Files
+# ==============================================================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+*~
+
+# ==============================================================================
+# IDEs and Code Editors
+# ==============================================================================
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.swp
+*.swo
+*.bak
+
+# ==============================================================================
+# Local Kubernetes Practice Artifacts (Avoid committing local lab secrets)
+# ==============================================================================
+*.key
+*.crt
+*.csr
+*.pem
+*.p12
+*.srl
+*.db
+*.snapshot
+*.kubeconfig

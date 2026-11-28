@@ -312,27 +312,25 @@ pre {
   background-color: #0f172a;
   color: #f8fafc;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 7.8pt;
-  line-height: 1.45;
-  padding: 10px 12px;
+  font-size: 7.1pt;
+  line-height: 1.4;
+  padding: 8px 10px;
   border-radius: 6px;
   overflow: hidden;
   margin: 4px 0 10px 0;
   border: 1px solid #1e293b;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 code {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 8.2pt;
+  font-size: 8.0pt;
   background-color: #f1f5f9;
   color: #0f172a;
   padding: 2px 4px;
   border-radius: 4px;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
 }
 
 pre code {
@@ -340,8 +338,8 @@ pre code {
   color: inherit;
   padding: 0;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 /* Page Breaks */
@@ -424,8 +422,13 @@ pre code {
   pre {
     overflow: hidden !important;
     white-space: pre-wrap !important;
-    word-break: break-word !important;
-    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+  }
+  pre code {
+    white-space: pre-wrap !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
   }
 }
 """

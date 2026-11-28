@@ -308,27 +308,25 @@ pre {
   background-color: #0f172a;
   color: #f8fafc;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 7.8pt;
-  line-height: 1.45;
-  padding: 10px 12px;
+  font-size: 7.1pt;
+  line-height: 1.4;
+  padding: 8px 10px;
   border-radius: 6px;
   overflow: hidden;
   margin: 4px 0 10px 0;
   border: 1px solid #1e293b;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 code {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 8.2pt;
+  font-size: 8.0pt;
   background-color: #f1f5f9;
   color: #0f172a;
   padding: 2px 4px;
   border-radius: 4px;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
 }
 
 pre code {
@@ -336,8 +334,8 @@ pre code {
   color: inherit;
   padding: 0;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 /* Page Breaks */
@@ -420,8 +418,13 @@ pre code {
   pre {
     overflow: hidden !important;
     white-space: pre-wrap !important;
-    word-break: break-word !important;
-    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+  }
+  pre code {
+    white-space: pre-wrap !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
   }
 }
 </style></head><body>
@@ -3303,7 +3306,9 @@ pre code {
 <pre><code>kubectl get nodes -o wide</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Muestra STATUS, ROLES, AGE, VERSION, INTERNAL-IP, OS-IMAGE, KERNEL-VERSION y CONTAINER-RUNTIME.</p></div>
 <div class='sol-step-title'>Paso 2: Filtrado con jsonpath</div>
-<pre><code>kubectl get nodes -o jsonpath=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.nodeInfo.containerRuntimeVersion}{&quot;\t&quot;}{.status.nodeInfo.kubeletVersion}{&quot;\n&quot;}{end}&#x27;</code></pre>
+<pre><code>JP=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}&#x27;
+JP+=&#x27;{.status.nodeInfo.containerRuntimeVersion}{&quot;\t&quot;}{.status.nodeInfo.kubeletVersion}{&quot;\n&quot;}{end}&#x27;
+kubectl get nodes -o jsonpath=&quot;$JP&quot;</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Extrae de forma limpia las versiones del runtime y kubelet.</p></div>
 <div class='callout-gotcha'><strong>Gotcha Técnico / Explicación:</strong> En clústeres modernos v1.26+, el runtime debe ser compatible con CRI (como containerd://1.6+ o crio://1.25+), habiéndose eliminado dockershim por completo.</div>
 </div>
@@ -3312,12 +3317,17 @@ pre code {
 <span class='card-title' style='color: #065f46;'>Solución 5.2: Comprobación de condiciones de presión del nodo</span>
 <a href='#ex-005-2' class='link-btn'>&larr; Volver al enunciado</a>
 </div>
-<div class='sol-step-title'>Paso 1: Inspección de condiciones de nodo</div>
-<pre><code>kubectl get nodes -o jsonpath=&#x27;{range .items[*].status.conditions[*]}{.type}{&quot;=\t&quot;}{.status}{&quot;\t&quot;}{.reason}{&quot;\n&quot;}{end}&#x27;</code></pre>
-<div class='exercise-body' style='margin-bottom: 8px;'><p>Muestra el estado booleano y razón de cada condición en los nodos.</p></div>
-<div class='sol-step-title'>Paso 2: Validación de estado Ready</div>
-<pre><code>kubectl get node -o jsonpath=&#x27;{.items[*].status.conditions[?(@.type==&quot;Ready&quot;)].status}&#x27;</code></pre>
-<div class='exercise-body' style='margin-bottom: 8px;'><p>Debe devolver &#x27;True&#x27; para todos los nodos activos.</p></div>
+<div class='sol-step-title'>Paso 1: Inspección de condiciones de nodo estructurada</div>
+<pre><code>JP=&#x27;{range .items[*]}{&quot;=== NODO: &quot;}{.metadata.name}{&quot; ===\n&quot;}&#x27;
+JP+=&#x27;{range .status.conditions[*]}{.type}{&quot;\t&quot;}{.status}{&quot;\t&quot;}{.reason}{&quot;\n&quot;}{end}&#x27;
+JP+=&#x27;{&quot;\n&quot;}{end}&#x27;
+kubectl get nodes -o jsonpath=&quot;$JP&quot;</code></pre>
+<div class='exercise-body' style='margin-bottom: 8px;'><p>Construye la plantilla en la variable JP en líneas compactas para evitar desbordamientos de página y muestra cada nodo con sus condiciones, estado y motivo.</p></div>
+<div class='sol-step-title'>Paso 2: Validación de estado Ready por nodo</div>
+<pre><code>JP=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}&#x27;
+JP+=&#x27;{.status.conditions[?(@.type==&quot;Ready&quot;)].status}{&quot;\n&quot;}{end}&#x27;
+kubectl get nodes -o jsonpath=&quot;$JP&quot;</code></pre>
+<div class='exercise-body' style='margin-bottom: 8px;'><p>Muestra de forma tabular el nombre de cada nodo y su estado Ready (debe devolver &#x27;True&#x27; para todos los nodos activos).</p></div>
 <div class='callout-gotcha'><strong>Gotcha Técnico / Explicación:</strong> Si `DiskPressure` se pone en `True`, el kubelet iniciará inmediatamente la recolección de basura de imágenes y la expulsión de Pods con QoS BestEffort.</div>
 </div>
 </div>
@@ -3348,7 +3358,8 @@ pre code {
 <pre><code>kubectl get nodes -o custom-columns=NODE:.metadata.name,TAINTS:.spec.taints</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Muestra los taints aplicados a cada nodo.</p></div>
 <div class='sol-step-title'>Paso 2: Filtrado del taint de control plane</div>
-<pre><code>kubectl get nodes -o jsonpath=&#x27;{.items[*].spec.taints[?(@.key==&quot;node-role.kubernetes.io/control-plane&quot;)].effect}&#x27;</code></pre>
+<pre><code>JP=&#x27;{.items[*].spec.taints[?(@.key==&quot;node-role.kubernetes.io/control-plane&quot;)].effect}&#x27;
+kubectl get nodes -o jsonpath=&quot;$JP&quot;</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Debe devolver &#x27;NoSchedule&#x27; en un clúster multinodo estándar.</p></div>
 <div class='callout-gotcha'><strong>Gotcha Técnico / Explicación:</strong> En clústeres mononodo de desarrollo (como Minikube), este taint se elimina para permitir ejecutar workloads de usuario en el único nodo.</div>
 </div>
@@ -3367,7 +3378,8 @@ pre code {
 <pre><code>kubectl get events -n kube-system --sort-by=&#x27;.metadata.creationTimestamp&#x27;</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Lista cronológica de eventos del plano de control.</p></div>
 <div class='sol-step-title'>Paso 2: Filtrado de emisores</div>
-<pre><code>kubectl get events -n kube-system -o custom-columns=TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message | tail -n 10</code></pre>
+<pre><code>COLS=&#x27;TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message&#x27;
+kubectl get events -n kube-system -o custom-columns=&quot;$COLS&quot; | tail -n 10</code></pre>
 <div class='exercise-body' style='margin-bottom: 8px;'><p>Muestra el componente que originó el evento.</p></div>
 <div class='callout-gotcha'><strong>Gotcha Técnico / Explicación:</strong> Los eventos de Kubernetes se almacenan en etcd con un TTL por defecto de solo 1 hora para evitar la saturación de la base de datos.</div>
 </div>
