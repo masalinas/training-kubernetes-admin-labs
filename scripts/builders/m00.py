@@ -38,7 +38,7 @@ def build_m00(slides):
                 "solution": {
                     "steps": [
                         {"title": "Obtención de endpoints del clúster", "code": "kubectl cluster-info", "desc": "Muestra los URLs del Kubernetes control plane y CoreDNS."},
-                        {"title": "Comprobación de latencia y estado", "code": "kubectl cluster-info dump --output-directory=/tmp/k8s-cluster-summary || kubectl get nodes", "desc": "Verifica que el apiserver responde con código HTTP 200."}
+                        {"title": "Comprobación de latencia y estado", "code": "kubectl cluster-info dump --output-directory=/tmp/k8s-cluster-summary || \\\n  kubectl get nodes", "desc": "Verifica que el apiserver responde con código HTTP 200."}
                     ],
                     "gotcha": "Si obtiene un error 'connection refused', verifique que su entorno Minikube o máquinas virtuales Kubeadm estén encendidas y con la red activa."
                 }

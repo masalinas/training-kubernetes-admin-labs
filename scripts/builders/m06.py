@@ -21,7 +21,7 @@ def build_m06(slides):
                 "constraints": "Debe operar de forma aislada de los namespaces de desarrollo.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-seguridad --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace."},
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-seguridad --dry-run=client -o yaml | \\\n  kubectl apply -f -", "desc": "Crea el namespace."},
                         {"title": "Fijación del contexto", "code": "kubectl config set-context --current --namespace=modulo-seguridad", "desc": "Fija el namespace activo."}
                     ],
                     "gotcha": "El aislamiento por namespaces es el primer anillo de defensa perimetral para separar equipos y proyectos en un mismo clúster."
@@ -35,8 +35,8 @@ def build_m06(slides):
                 "constraints": "Compruebe que `NodeRestriction` está presente.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta de plugins de admisión", "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o jsonpath='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}' | grep -E 'enable-admission-plugins|admission-control'", "desc": "Muestra NodeRestriction, ServiceAccount, etc."},
-                        {"title": "Verificación de NodeRestriction", "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o yaml | grep NodeRestriction", "desc": "Confirma que los kubelets no pueden modificar objetos fuera de su nodo."}
+                        {"title": "Consulta de plugins de admisión", "code": "JP='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}'\nkubectl get pod -n kube-system -l component=kube-apiserver -o jsonpath=\"$JP\" | \\\n  grep -E 'enable-admission-plugins|admission-control'", "desc": "Muestra NodeRestriction, ServiceAccount, etc."},
+                        {"title": "Verificación de NodeRestriction", "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o yaml | \\\n  grep NodeRestriction", "desc": "Confirma que los kubelets no pueden modificar objetos fuera de su nodo."}
                     ],
                     "gotcha": "`NodeRestriction` impide que un nodo comprometido pueda robar secretos o modificar etiquetas de otros nodos del clúster."
                 }
@@ -57,8 +57,8 @@ def build_m06(slides):
                 "constraints": "Verifique los permisos POSIX del socket del runtime.",
                 "solution": {
                     "steps": [
-                        {"title": "Comprobación de permisos de socket", "code": "ls -l /run/containerd/containerd.sock 2>/dev/null || ls -l /var/run/docker.sock 2>/dev/null || echo 'Socket no accesible directamente'", "desc": "El socket debe pertenecer a root con permisos 660."},
-                        {"title": "Verificación de acceso sin root", "code": "test -w /run/containerd/containerd.sock 2>/dev/null && echo 'ALERTA: Socket con permisos excesivos' || echo 'Seguridad de runtime correcta'", "desc": "Confirma que un usuario estándar no puede comunicarse con el socket."}
+                        {"title": "Comprobación de permisos de socket", "code": "ls -l /run/containerd/containerd.sock 2>/dev/null || \\\nls -l /var/run/docker.sock 2>/dev/null || \\\n  echo 'Socket no accesible directamente'", "desc": "El socket debe pertenecer a root con permisos 660."},
+                        {"title": "Verificación de acceso sin root", "code": "test -w /run/containerd/containerd.sock 2>/dev/null && \\\n  echo 'ALERTA: Socket con permisos excesivos' || \\\n    echo 'Seguridad de runtime correcta'", "desc": "Confirma que un usuario estándar no puede comunicarse con el socket."}
                     ],
                     "gotcha": "Montar el socket del host dentro de un Pod (`/var/run/docker.sock`) equivale a otorgar permisos de root completos e inmediatos sobre el nodo."
                 }
@@ -71,8 +71,8 @@ def build_m06(slides):
                 "constraints": "Utilice comandos de auditoría en la terminal de Linux.",
                 "solution": {
                     "steps": [
-                        {"title": "Estado de AppArmor", "code": "cat /sys/module/apparmor/parameters/enabled 2>/dev/null || echo 'AppArmor no soportado en esta distribución'", "desc": "Muestra 'Y' en distribuciones basadas en Debian/Ubuntu."},
-                        {"title": "Comprobación de Seccomp por defecto", "code": "kubectl get cm -n kube-system kubelet-config -o yaml 2>/dev/null | grep -i seccomp || echo 'Seccomp gestionado por flags del nodo'", "desc": "A partir de v1.27 SeccompDefault es true por defecto."}
+                        {"title": "Estado de AppArmor", "code": "cat /sys/module/apparmor/parameters/enabled 2>/dev/null || \\\n  echo 'AppArmor no soportado en esta distribución'", "desc": "Muestra 'Y' en distribuciones basadas en Debian/Ubuntu."},
+                        {"title": "Comprobación de Seccomp por defecto", "code": "kubectl get cm -n kube-system kubelet-config -o yaml 2>/dev/null | grep -i seccomp || \\\n  echo 'Seccomp gestionado por flags del nodo'", "desc": "A partir de v1.27 SeccompDefault es true por defecto."}
                     ],
                     "gotcha": "El perfil `RuntimeDefault` de Seccomp bloquea más de 40 llamadas al sistema obsoletas o peligrosas (como `reboot`, `swapon` o `kexec_load`)."
                 }
@@ -94,7 +94,7 @@ def build_m06(slides):
                 "solution": {
                     "steps": [
                         {"title": "Creación de la ServiceAccount", "code": "kubectl create serviceaccount sa-app-backend -n modulo-seguridad", "desc": "Registra la identidad en el namespace."},
-                        {"title": "Comprobación de ausencia de secretos estáticos", "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o yaml | grep secrets:", "desc": "Demuestra que secrets es nulo (BoundServiceAccountTokenVolume activo)."}
+                        {"title": "Comprobación de ausencia de secretos estáticos", "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o yaml | \\\n  grep secrets:", "desc": "Demuestra que secrets es nulo (BoundServiceAccountTokenVolume activo)."}
                     ],
                     "gotcha": "Antes de K8s 1.24, cada ServiceAccount creaba un Secret infinito en etcd con el token JWT; hoy en día se proyectan tokens efímeros que expiran en 1 hora."
                 }
@@ -107,8 +107,8 @@ def build_m06(slides):
                 "constraints": "Cualquier pod que use esta ServiceAccount no montará `/var/run/secrets/kubernetes.io/serviceaccount`.",
                 "solution": {
                     "steps": [
-                        {"title": "Parcheo de automount", "code": "kubectl patch serviceaccount sa-app-backend -n modulo-seguridad -p '{\"automountServiceAccountToken\":false}'", "desc": "Inhabilita la inyección del token."},
-                        {"title": "Validación de la directiva", "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o jsonpath='{.automountServiceAccountToken}'", "desc": "Debe devolver 'false'."}
+                        {"title": "Parcheo de automount", "code": "PATCH='{\"automountServiceAccountToken\":false}'\nkubectl patch serviceaccount sa-app-backend -n modulo-seguridad -p \"$PATCH\"", "desc": "Inhabilita la inyección del token."},
+                        {"title": "Validación de la directiva", "code": "JP='{.automountServiceAccountToken}'\nkubectl get serviceaccount sa-app-backend -n modulo-seguridad -o jsonpath=\"$JP\"", "desc": "Debe devolver 'false'."}
                     ],
                     "gotcha": "Si un pod es comprometido mediante una inyección de código y no tiene token de ServiceAccount montado, el atacante no puede moverse lateralmente contra el apiserver."
                 }
@@ -129,7 +129,7 @@ def build_m06(slides):
                 "constraints": "Utilice `kubectl create role` de forma imperativa.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación imperativa del Role", "code": "kubectl create role role-workload-reader --verb=get,list,watch --resource=pods,deployments,services -n modulo-seguridad", "desc": "Crea la regla de acceso RBAC."},
+                        {"title": "Creación imperativa del Role", "code": "kubectl create role role-workload-reader --verb=get,list,watch \\\n--resource=pods,deployments,services -n modulo-seguridad", "desc": "Crea la regla de acceso RBAC."},
                         {"title": "Inspección de las reglas asignadas", "code": "kubectl describe role role-workload-reader -n modulo-seguridad", "desc": "Muestra RESOURCES, API GROUPS y VERBS asociados."}
                     ],
                     "gotcha": "`deployments` pertenece al API group `apps`, mientras que `pods` y `services` pertenecen al grupo core (vacío `''`); `kubectl create role` resuelve los grupos automáticamente."
@@ -143,7 +143,7 @@ def build_m06(slides):
                 "constraints": "Compruebe la vinculación con `kubectl describe rolebinding`.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del RoleBinding", "code": "kubectl create rolebinding rb-backend-reader --role=role-workload-reader --serviceaccount=modulo-seguridad:sa-app-backend -n modulo-seguridad", "desc": "Crea el vínculo de autorización."},
+                        {"title": "Creación del RoleBinding", "code": "kubectl create rolebinding rb-backend-reader --role=role-workload-reader \\\n--serviceaccount=modulo-seguridad:sa-app-backend -n modulo-seguridad", "desc": "Crea el vínculo de autorización."},
                         {"title": "Inspección del binding", "code": "kubectl describe rolebinding rb-backend-reader -n modulo-seguridad", "desc": "Muestra Role: role-workload-reader y Subjects: sa-app-backend."}
                     ],
                     "gotcha": "Si se equivoca en el nombre de la ServiceAccount o en el namespace del subject en un RoleBinding, Kubernetes no arroja ningún error; simplemente el pod no tendrá permisos."
@@ -165,7 +165,7 @@ def build_m06(slides):
                 "constraints": "Los nodos no admiten Roles con namespace; requieren obligatoriamente un ClusterRole.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del ClusterRole", "code": "kubectl create clusterrole cr-node-reader --verb=get,list,watch --resource=nodes", "desc": "Crea la regla global."},
+                        {"title": "Creación del ClusterRole", "code": "kubectl create clusterrole cr-node-reader --verb=get,list,watch \\\n  --resource=nodes", "desc": "Crea la regla global."},
                         {"title": "Verificación del recurso no-namespaced", "code": "kubectl describe clusterrole cr-node-reader", "desc": "Muestra Resources: nodes y Verbs: [get list watch]."}
                     ],
                     "gotcha": "Un ClusterRole también puede usarse junto a un `RoleBinding` común para otorgar permisos idénticos dentro de un namespace sin tener que duplicar el Role en cada namespace."
@@ -179,9 +179,9 @@ def build_m06(slides):
                 "constraints": "Limpie el ClusterRoleBinding tras comprobar su creación.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del ClusterRoleBinding", "code": "kubectl create clusterrolebinding crb-node-inspector --clusterrole=cr-node-reader --serviceaccount=modulo-seguridad:sa-app-backend", "desc": "Aplica el permiso en todo el clúster."},
+                        {"title": "Creación del ClusterRoleBinding", "code": "kubectl create clusterrolebinding crb-node-inspector \\\n  --clusterrole=cr-node-reader \\\n  --serviceaccount=modulo-seguridad:sa-app-backend", "desc": "Aplica el permiso en todo el clúster."},
                         {"title": "Verificación", "code": "kubectl get clusterrolebinding crb-node-inspector", "desc": "Confirma la existencia del enlace global."},
-                        {"title": "Limpieza", "code": "kubectl delete clusterrolebinding crb-node-inspector && kubectl delete clusterrole cr-node-reader", "desc": "Elimina los recursos globales para evitar fugas de privilegios."}
+                        {"title": "Limpieza", "code": "kubectl delete clusterrolebinding crb-node-inspector && \\\n  kubectl delete clusterrole cr-node-reader", "desc": "Elimina los recursos globales para evitar fugas de privilegios."}
                     ],
                     "gotcha": "Mucho cuidado con asignar el ClusterRole preexistente `cluster-admin` mediante un ClusterRoleBinding: equivale a otorgar privilegios de superusuario total sobre el clúster."
                 }
@@ -233,7 +233,7 @@ roleRef:
   name: role-deployer
   apiGroup: rbac.authorization.k8s.io
 INNER_EOF""", "desc": "Despliega los 3 objetos de golpe."},
-                        {"title": "Comprobación de la terna RBAC", "code": "kubectl get sa,role,rolebinding -n modulo-seguridad -l app.kubernetes.io/managed-by!=helm", "desc": "Muestra sa-deployer, role-deployer y rb-deployer activos."}
+                        {"title": "Comprobación de la terna RBAC", "code": "kubectl get sa,role,rolebinding -n modulo-seguridad -l \\\n  app.kubernetes.io/managed-by!=helm", "desc": "Muestra sa-deployer, role-deployer y rb-deployer activos."}
                     ],
                     "gotcha": "El sub-recurso `deployments/scale` permite a un operador o pipeline aumentar réplicas sin tener permiso para cambiar la imagen del contenedor ni borrar el deployment."
                 }
@@ -279,8 +279,8 @@ INNER_EOF""", "desc": "Crea el role de acceso nominal restringido."},
                 "constraints": "Debe obtener 'yes' para get/list pods y 'no' para delete pods.",
                 "solution": {
                     "steps": [
-                        {"title": "Comprobación de permiso de lectura", "code": "kubectl auth can-i get pods -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-app-backend", "desc": "Debe devolver 'yes'."},
-                        {"title": "Comprobación de permiso denegado", "code": "kubectl auth can-i delete pods -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-app-backend", "desc": "Debe devolver 'no'."}
+                        {"title": "Comprobación de permiso de lectura", "code": "kubectl auth can-i get pods -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-app-backend", "desc": "Debe devolver 'yes'."},
+                        {"title": "Comprobación de permiso denegado", "code": "kubectl auth can-i delete pods -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-app-backend", "desc": "Debe devolver 'no'."}
                     ],
                     "gotcha": "`kubectl auth can-i` consulta al apiserver mediante el recurso `SelfSubjectAccessReview` o `SubjectAccessReview` evaluando el motor RBAC en tiempo real."
                 }
@@ -293,8 +293,8 @@ INNER_EOF""", "desc": "Crea el role de acceso nominal restringido."},
                 "constraints": "Muestre los recursos agrupados en columnas.",
                 "solution": {
                     "steps": [
-                        {"title": "Listado de matriz de permisos", "code": "kubectl auth can-i --list -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-deployer", "desc": "Muestra RESOURCES, NON-RESOURCE URLS, RESOURCE NAMES y VERBS."},
-                        {"title": "Filtrado de recursos específicos", "code": "kubectl auth can-i --list -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-deployer | grep -E 'deployments'", "desc": "Confirma la presencia de deployments/scale."}
+                        {"title": "Listado de matriz de permisos", "code": "kubectl auth can-i --list -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-deployer", "desc": "Muestra RESOURCES, NON-RESOURCE URLS, RESOURCE NAMES y VERBS."},
+                        {"title": "Filtrado de recursos específicos", "code": "kubectl auth can-i --list -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-deployer | \\\n  grep -E 'deployments'", "desc": "Confirma la presencia de deployments/scale."}
                     ],
                     "gotcha": "`--list` es la herramienta de triage por excelencia cuando una aplicación devuelve errores HTTP 403 Forbidden al comunicarse con el API Server."
                 }
@@ -339,9 +339,9 @@ INNER_EOF""", "desc": "Aplica la política de bloqueo por omisión."},
                 "constraints": "Debe obtener 'Connection timed out'.",
                 "solution": {
                     "steps": [
-                        {"title": "Despliegue del pod receptor", "code": "kubectl run nginx-isolated --image=nginx:alpine -n modulo-seguridad -l app=isolated --restart=Never", "desc": "Crea el pod."},
-                        {"title": "Obtención de IP", "code": "IP=$(kubectl get pod nginx-isolated -n modulo-seguridad -o jsonpath='{.status.podIP}')", "desc": "Guarda la IP del pod."},
-                        {"title": "Test de bloqueo (timeout esperado)", "code": "kubectl run net-probe --rm -it -n modulo-seguridad --image=curlimages/curl --restart=Never -- curl -m 3 http://$IP 2>&1 || echo 'Tráfico bloqueado exitosamente por Default Deny'", "desc": "Verifica el rechazo de paquetes por la NetworkPolicy."}
+                        {"title": "Despliegue del pod receptor", "code": "kubectl run nginx-isolated --image=nginx:alpine -n modulo-seguridad -l \\\napp=isolated --restart=Never", "desc": "Crea el pod."},
+                        {"title": "Obtención de IP", "code": "IP=$(kubectl get pod nginx-isolated -n modulo-seguridad -o \\ \\\n    jsonpath='{.status.podIP}')", "desc": "Guarda la IP del pod."},
+                        {"title": "Test de bloqueo (timeout esperado)", "code": "kubectl run net-probe --rm -it -n modulo-seguridad --image=curlimages/curl --restart=Never -- curl -m 3 http://$IP 2>&1 || \\\n  echo 'Tráfico bloqueado exitosamente por Default Deny'", "desc": "Verifica el rechazo de paquetes por la NetworkPolicy."}
                     ],
                     "gotcha": "Si el tráfico sigue pasando a pesar de la NetworkPolicy, su clúster tiene un plugin CNI (como Flannel puro) que no soporta filtrado de NetworkPolicies."
                 }
@@ -432,7 +432,7 @@ INNER_EOF""", "desc": "Snippet estándar de apertura DNS para NetworkPolicies."}
                 "constraints": "Cualquier pod que no cumpla las mejores prácticas de hardening será rechazado en la admisión.",
                 "solution": {
                     "steps": [
-                        {"title": "Etiquetado de admisión PSS", "code": "kubectl label namespace modulo-seguridad pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=latest pod-security.kubernetes.io/warn=restricted --overwrite", "desc": "Aplica el perfil de seguridad Restricted."},
+                        {"title": "Etiquetado de admisión PSS", "code": "kubectl label namespace modulo-seguridad \\\n  pod-security.kubernetes.io/enforce=restricted \\\n  pod-security.kubernetes.io/enforce-version=latest \\\npod-security.kubernetes.io/warn=restricted --overwrite", "desc": "Aplica el perfil de seguridad Restricted."},
                         {"title": "Comprobación de etiquetas", "code": "kubectl get ns modulo-seguridad -o yaml | grep pod-security", "desc": "Muestra enforce=restricted y warn=restricted."}
                     ],
                     "gotcha": "Pod Security Admission (PSA) reemplazó formalmente a las antiguas PodSecurityPolicies (PSP) eliminadas en Kubernetes v1.25."
@@ -446,8 +446,8 @@ INNER_EOF""", "desc": "Snippet estándar de apertura DNS para NetworkPolicies."}
                 "constraints": "Debe capturar el mensaje de error de validación de Pod Security.",
                 "solution": {
                     "steps": [
-                        {"title": "Intento de despliegue no endurecido", "code": "kubectl run insecure-pod --image=nginx:alpine -n modulo-seguridad --restart=Never 2>&1 | grep -E 'violates PodSecurity|allowPrivilegeEscalation|runAsNonRoot'", "desc": "Muestra el rechazo inmediato por el Admission Controller."},
-                        {"title": "Análisis de requisitos", "code": "echo 'Restricted exige: runAsNonRoot: true, allowPrivilegeEscalation: false, seccompProfile, drop ALL capabilities'", "desc": "Resumen de requisitos exigidos."}
+                        {"title": "Intento de despliegue no endurecido", "code": "kubectl run insecure-pod --image=nginx:alpine -n modulo-seguridad --restart=Never 2>&1 | \\\n  grep -E 'violates PodSecurity|allowPrivilegeEscalation|runAsNonRoot'", "desc": "Muestra el rechazo inmediato por el Admission Controller."},
+                        {"title": "Análisis de requisitos", "code": "echo 'Restricted exige: runAsNonRoot: true, allowPrivilegeEscalation: false,'\necho 'seccompProfile, drop ALL capabilities'", "desc": "Resumen de requisitos exigidos."}
                     ],
                     "gotcha": "El modo `warn` permite auditar qué pods fallarían imprimiendo avisos en la terminal sin llegar a bloquear el despliegue; es ideal para fases de migración."
                 }
@@ -506,7 +506,7 @@ INNER_EOF""", "desc": "Despliega el pod cumpliendo el 100% de los requisitos Res
                 "solution": {
                     "steps": [
                         {"title": "Inspección de UID dentro del contenedor", "code": "kubectl exec -it hardened-pod -n modulo-seguridad -- id", "desc": "Debe devolver 'uid=10001 gid=10001'."},
-                        {"title": "Prueba de escritura en filesystem de solo lectura", "code": "kubectl exec -it hardened-pod -n modulo-seguridad -- touch /test.txt 2>&1 || echo 'Lectura exclusiva respetada: Read-only file system'", "desc": "Demuestra la imposibilidad de escribir en el sistema de archivos base."}
+                        {"title": "Prueba de escritura en filesystem de solo lectura", "code": "kubectl exec -it hardened-pod -n modulo-seguridad -- touch /test.txt 2>&1 || \\\n  echo 'Lectura exclusiva respetada: Read-only file system'", "desc": "Demuestra la imposibilidad de escribir en el sistema de archivos base."}
                     ],
                     "gotcha": "Prevenir la ejecución de procesos como root en los contenedores mitiga la inmensa mayoría de ataques de escape de contenedor (container breakout)."
                 }
@@ -527,8 +527,8 @@ INNER_EOF""", "desc": "Despliega el pod cumpliendo el 100% de los requisitos Res
                 "constraints": "Use `kubectl create secret generic`.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del secreto", "code": "kubectl create secret generic db-credentials --from-literal=password='SuperClave2024!' -n modulo-seguridad", "desc": "Crea el secreto en etcd."},
-                        {"title": "Extracción en base64", "code": "B64_VAL=$(kubectl get secret db-credentials -n modulo-seguridad -o jsonpath='{.data.password}') && echo \"Base64: $B64_VAL\"", "desc": "Muestra la cadena codificada."},
+                        {"title": "Creación del secreto", "code": "kubectl create secret generic db-credentials \\\n--from-literal=password='SuperClave2024!' -n modulo-seguridad", "desc": "Crea el secreto en etcd."},
+                        {"title": "Extracción en base64", "code": "B64_VAL=$(kubectl get secret db-credentials -n modulo-seguridad -o jsonpath='{.data.password}') && \\\n  echo \"Base64: $B64_VAL\"", "desc": "Muestra la cadena codificada."},
                         {"title": "Decodificación inmediata", "code": "echo $B64_VAL | base64 -d && echo ''", "desc": "Imprime 'SuperClave2024!' en texto plano."}
                     ],
                     "gotcha": "Los Secretos de Kubernetes se almacenan en etcd en base64 salvo que se configure explícitamente un proveedor de EncryptionConfiguration (con AES-GCM o KMS)."
@@ -563,7 +563,7 @@ spec:
       mountPath: /etc/secrets
       readOnly: true
 INNER_EOF""", "desc": "Monta el secreto como volumen tmpfs."},
-                        {"title": "Comprobación de lectura y permisos", "code": "kubectl exec -it secret-reader -n modulo-seguridad -- ls -l /etc/secrets/password", "desc": "Muestra permisos -r-------- (0400)."}
+                        {"title": "Comprobación de lectura y permisos", "code": "kubectl exec -it secret-reader -n modulo-seguridad -- ls -l \\\n  /etc/secrets/password", "desc": "Muestra permisos -r-------- (0400)."}
                     ],
                     "gotcha": "Montar secretos como archivos permite a Kubernetes actualizarlos atómicamente cuando el Secret cambia; las variables de entorno nunca se actualizan sin reiniciar el pod."
                 }
@@ -584,8 +584,8 @@ INNER_EOF""", "desc": "Monta el secreto como volumen tmpfs."},
                 "constraints": "Liste las CRDs mediante `kubectl get crd`.",
                 "solution": {
                     "steps": [
-                        {"title": "Búsqueda de CRDs de ESO", "code": "kubectl get crd | grep external-secrets.io || echo 'CRDs de ESO no instaladas en este clúster'", "desc": "Muestra los recursos de sincronización de secretos."},
-                        {"title": "Inspección de operadores de secretos", "code": "kubectl get pods -A | grep -iE 'external-secrets|vault' || echo 'Operador no activo en este clúster'", "desc": "Localiza los controladores de gestión externa."}
+                        {"title": "Búsqueda de CRDs de ESO", "code": "kubectl get crd | grep external-secrets.io || \\\n  echo 'CRDs de ESO no instaladas en este clúster'", "desc": "Muestra los recursos de sincronización de secretos."},
+                        {"title": "Inspección de operadores de secretos", "code": "kubectl get pods -A | grep -iE 'external-secrets|vault' || \\\n  echo 'Operador no activo en este clúster'", "desc": "Localiza los controladores de gestión externa."}
                     ],
                     "gotcha": "External Secrets Operator permite mantener la fuente única de verdad en HashiCorp Vault o AWS Secrets Manager, sincronizando secretos hacia K8s solo bajo demanda."
                 }
@@ -598,8 +598,8 @@ INNER_EOF""", "desc": "Monta el secreto como volumen tmpfs."},
                 "constraints": "Compruebe que no queden pods ni secretos residuales.",
                 "solution": {
                     "steps": [
-                        {"title": "Eliminación de recursos del namespace", "code": "kubectl delete all --all -n modulo-seguridad && kubectl delete secret,role,rolebinding --all -n modulo-seguridad", "desc": "Limpia los objetos creados."},
-                        {"title": "Restauración de etiquetas del namespace", "code": "kubectl label ns modulo-seguridad pod-security.kubernetes.io/enforce- pod-security.kubernetes.io/warn-", "desc": "Elimina las etiquetas PSS restrictivas."}
+                        {"title": "Eliminación de recursos del namespace", "code": "kubectl delete all --all -n modulo-seguridad && \\\n  kubectl delete secret,role,rolebinding --all -n modulo-seguridad", "desc": "Limpia los objetos creados."},
+                        {"title": "Restauración de etiquetas del namespace", "code": "kubectl label ns modulo-seguridad pod-security.kubernetes.io/enforce- \\\n  pod-security.kubernetes.io/warn-", "desc": "Elimina las etiquetas PSS restrictivas."}
                     ],
                     "gotcha": "Recuerde siempre eliminar secretos de prueba al finalizar una auditoría para evitar que queden huérfanos en la base de datos etcd."
                 }

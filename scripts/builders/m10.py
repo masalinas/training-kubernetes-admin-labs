@@ -21,7 +21,7 @@ def build_m10(slides):
                 "constraints": "Debe operar como último espacio de nombres del curso.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-conclusiones --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace."},
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-conclusiones --dry-run=client -o yaml | \\\n  kubectl apply -f -", "desc": "Crea el namespace."},
                         {"title": "Fijación del contexto", "code": "kubectl config set-context --current --namespace=modulo-conclusiones", "desc": "Fija el namespace de trabajo."}
                     ],
                     "gotcha": "El dominio de la administración de Kubernetes no termina en el temario; la evolución del ecosistema CNCF requiere aprendizaje continuo."
@@ -63,7 +63,7 @@ echo "StatefulSets: $(kubectl get sts -A --no-headers | wc -l)"
 echo "DaemonSets:   $(kubectl get ds -A --no-headers | wc -l)"
 echo "Services:     $(kubectl get svc -A --no-headers | wc -l)"
 echo "PVCs:         $(kubectl get pvc -A --no-headers | wc -l)" """, "desc": "Imprime el cuadro de mando de recursos del clúster."},
-                        {"title": "Verificación de estabilidad", "code": "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded", "desc": "Confirma que no hay cargas rotas en ningún namespace."}
+                        {"title": "Verificación de estabilidad", "code": "kubectl get pods -A \\\n  --field-selector=status.phase!=Running,status.phase!=Succeeded", "desc": "Confirma que no hay cargas rotas en ningún namespace."}
                     ],
                     "gotcha": "`kubectl get all` no muestra 'todo'; recursos como Ingress, PVCs, Secretos, Roles o CRDs deben consultarse explícitamente."
                 }
@@ -76,8 +76,8 @@ echo "PVCs:         $(kubectl get pvc -A --no-headers | wc -l)" """, "desc": "Im
                 "constraints": "Utilice `--field-selector type=Warning`.",
                 "solution": {
                     "steps": [
-                        {"title": "Filtrado de eventos de advertencia", "code": "kubectl get events -A --field-selector type=Warning --sort-by='.metadata.creationTimestamp' 2>/dev/null | tail -n 10 || echo 'No hay eventos de tipo Warning en el clúster'", "desc": "Aísla problemas de conectividad, caídas o cuotas excedidas."},
-                        {"title": "Diagnóstico de normalidad", "code": "echo 'Un clúster sano en producción debe tener un ratio de Warnings cercano a cero.'", "desc": "Criterio de referencia para operaciones de Día 2."}
+                        {"title": "Filtrado de eventos de advertencia", "code": "kubectl get events -A --field-selector type=Warning --sort-by='.metadata.creationTimestamp' 2>/dev/null | tail -n 10 || \\\n  echo 'No hay eventos de tipo Warning en el clúster'", "desc": "Aísla problemas de conectividad, caídas o cuotas excedidas."},
+                        {"title": "Diagnóstico de normalidad", "code": "echo 'Un clúster sano en producción debe tener un ratio de Warnings cercano'\necho 'a cero.'", "desc": "Criterio de referencia para operaciones de Día 2."}
                     ],
                     "gotcha": "Un exceso de eventos `FailedScheduling` o `BackOff` satura la memoria del apiserver y genera ruido en los canales de alerta."
                 }
@@ -103,7 +103,7 @@ source <(kubectl completion bash)
 complete -F __start_kubectl k
 export do="--dry-run=client -o yaml"
 export now="--force --grace-period=0" """, "desc": "Configura los atajos oficiales recomendados por la Linux Foundation."},
-                        {"title": "Prueba de velocidad imperativa", "code": "k run fast-pod --image=nginx:alpine $do > /tmp/fast.yaml && head -n 8 /tmp/fast.yaml && rm /tmp/fast.yaml", "desc": "Genera el esqueleto YAML de un pod en 1 segundo sin tocar el clúster."}
+                        {"title": "Prueba de velocidad imperativa", "code": "k run fast-pod --image=nginx:alpine $do > /tmp/fast.yaml && \\\nhead -n 8 /tmp/fast.yaml && \\\n  rm /tmp/fast.yaml", "desc": "Genera el esqueleto YAML de un pod en 1 segundo sin tocar el clúster."}
                     ],
                     "gotcha": "En el examen CKA oficial dispondrá de 120 minutos para 17 preguntas; memorizar `export do='--dry-run=client -o yaml'` ahorra más de 25 minutos de tecleo."
                 }
@@ -116,10 +116,10 @@ export now="--force --grace-period=0" """, "desc": "Configura los atajos oficial
                 "constraints": "Tiempo objetivo de resolución: menos de 30 segundos.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación rápida de deployment", "code": "k create deployment cka-target --image=nginx:alpine --replicas=2 -n modulo-conclusiones", "desc": "Crea el deployment."},
-                        {"title": "Exposición instantánea de servicio", "code": "k expose deployment cka-target --port=8080 --target-port=80 --name=cka-target-svc -n modulo-conclusiones", "desc": "Crea el servicio asociado en un único paso."},
+                        {"title": "Creación rápida de deployment", "code": "k create deployment cka-target \\\n  --image=nginx:alpine --replicas=2 -n modulo-conclusiones", "desc": "Crea el deployment."},
+                        {"title": "Exposición instantánea de servicio", "code": "k expose deployment cka-target --port=8080 --target-port=80 \\\n  --name=cka-target-svc -n modulo-conclusiones", "desc": "Crea el servicio asociado en un único paso."},
                         {"title": "Comprobación de endpoints", "code": "k get ep cka-target-svc -n modulo-conclusiones", "desc": "Verifica que el servicio ha descubierto las 2 réplicas."},
-                        {"title": "Limpieza inmediata", "code": "k delete deployment,svc cka-target cka-target-svc -n modulo-conclusiones $now 2>/dev/null", "desc": "Limpia con borrado instantáneo."}
+                        {"title": "Limpieza inmediata", "code": "k delete deployment,svc cka-target cka-target-svc \\\n  -n modulo-conclusiones $now 2>/dev/null", "desc": "Limpia con borrado instantáneo."}
                     ],
                     "gotcha": "En los exámenes de certificación no use editores lentos ni escriba YAMLs a mano desde cero; genere siempre la base con `kubectl create/run ... --dry-run=client -o yaml > f.yaml` y edite solo lo necesario."
                 }
@@ -141,9 +141,9 @@ export now="--force --grace-period=0" """, "desc": "Configura los atajos oficial
                 "solution": {
                     "steps": [
                         {"title": "Búsqueda de plugins instalados", "code": "kubectl krew version 2>/dev/null || kubectl plugin list", "desc": "Lista plugins disponibles en el PATH."},
-                        {"title": "Top 3 de plugins indispensables", "code": """echo '1. kubectl-ctx / kubectl-ns: Alternancia instantánea entre clústeres y namespaces.'
-echo '2. kubectl-neat: Limpia metadatos irrelevantes (creationTimestamp, status, uid) de los YAMLs exportados.'
-echo '3. k9s: Consola interactiva de terminal en curses para navegación visual ultrarrápida del clúster.'""", "desc": "Resumen de herramientas de cabecera del administrador."}
+                        {"title": "Top 3 de plugins indispensables", "code": """echo '1. kubectx / kubens: Alternancia entre clústeres y ns.'
+echo '2. kubectl-neat: Limpia metadatos de YAMLs exportados.'
+echo '3. k9s: Consola interactiva para monitorización de clúster.'""", "desc": "Resumen de herramientas de cabecera del administrador."}
                     ],
                     "gotcha": "`kubectl neat` es fundamental para GitOps: limpia el 'ruido' autogenerado por el API Server antes de confirmar los archivos YAML en repositorios de Git."
                 }
@@ -157,7 +157,7 @@ echo '3. k9s: Consola interactiva de terminal en curses para navegación visual 
                 "solution": {
                     "steps": [
                         {"title": "Restauración de contexto a default", "code": "kubectl config set-context --current --namespace=default", "desc": "Devuelve el foco al namespace principal."},
-                        {"title": "Eliminación en bloque de namespaces de laboratorio", "code": "kubectl delete ns modulo-workloads modulo-redes modulo-storage modulo-scheduling modulo-seguridad modulo-observabilidad modulo-helm modulo-dia2 modulo-conclusiones --timeout=120s 2>/dev/null || echo 'Namespaces eliminados o en proceso de cierre'", "desc": "Limpia la totalidad de cargas del curso."},
+                        {"title": "Eliminación en bloque de namespaces de laboratorio", "code": "kubectl delete ns modulo-workloads modulo-redes modulo-storage modulo-scheduling modulo-seguridad modulo-observabilidad modulo-helm modulo-dia2 modulo-conclusiones --timeout=120s 2>/dev/null || \\\n  echo 'Namespaces eliminados o en proceso de cierre'", "desc": "Limpia la totalidad de cargas del curso."},
                         {"title": "Comprobación de namespaces restantes", "code": "kubectl get ns", "desc": "Confirma que solo sobreviven los namespaces del sistema (default, kube-system, kube-public, kube-node-lease)."}
                     ],
                     "gotcha": "Felicidades por completar los 214 ejercicios del curso oficial de Kubernetes Administración. ¡Tu clúster está limpio y listo para producción!"

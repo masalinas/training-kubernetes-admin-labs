@@ -32,7 +32,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección de arquitectura sin servidor",
-                            "code": "helm version 2>/dev/null | grep -iE 'version|git_commit' || echo 'Helm v3 opera sin componente de servidor Tiller'",
+                            "code": "helm version 2>/dev/null | grep -iE 'version|git_commit' || \\\n  echo 'Helm v3 opera sin componente de servidor Tiller'",
                             "desc": "Confirma la arquitectura nativa basada en Kubeconfig.",
                         },
                     ],
@@ -50,7 +50,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-helm --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-helm --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -81,12 +81,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Análisis de problemas de YAMLs estáticos",
-                            "code": "echo '1. Duplicidad masiva: Ficheros dev, test y prod idénticos al 95% con variables hardcodeadas.'\necho '2. Sin ciclo de vida unificado: \"kubectl apply\" no sabe qué recursos formaban un grupo ni cómo desinstalarlos juntos.'\necho '3. Imposibilidad de rollbacks limpios: No existe historial de qué manifiestos cambiaron en bloque.'",
+                            "code": "echo '1. Duplicidad: Ficheros dev, test y prod casi idénticos.'\necho '2. Sin ciclo unificado: kubectl apply no gestiona desinstalación.'\necho '3. Sin rollbacks atómicos: No revierte manifiestos en bloque.'",
                             "desc": "Resumen didáctico de la justificación de Helm.",
                         },
                         {
                             "title": "Aportación de Helm",
-                            "code": "echo 'Helm transforma los YAMLs estáticos en plantillas dinámicas parametrizadas con gestión de versiones (Releases).'",
+                            "code": "echo 'Helm transforma los YAMLs estáticos en plantillas dinámicas'\necho 'parametrizadas con gestión de versiones (Releases).'",
                             "desc": "Conclusión de valor formativo.",
                         },
                     ],
@@ -104,12 +104,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de secretos de Helm",
-                            "code": "kubectl get secrets -A -l owner=helm 2>/dev/null || echo 'Los secretos se nombran: sh.helm.release.v1.<release-name>.v<revision>'",
+                            "code": "kubectl get secrets -A -l owner=helm 2>/dev/null || \\\n  echo 'Los secretos se nombran:'\n  echo '  sh.helm.release.v1.<release-name>.v<revision>'",
                             "desc": "Muestra los secretos que almacenan el estado comprimido de la release.",
                         },
                         {
                             "title": "Explicación de la persistencia",
-                            "code": "echo 'Cada release de Helm se guarda como un Secret gzippeado en base64 en el namespace correspondiente.'",
+                            "code": "echo 'Cada release de Helm se guarda como un Secret gzippeado en base64 en'\necho 'el namespace correspondiente.'",
                             "desc": "Explica la arquitectura de persistencia sin base de datos externa.",
                         },
                     ],
@@ -158,12 +158,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Lectura de Chart.yaml",
-                            "code": "cat /tmp/my-app/Chart.yaml 2>/dev/null | grep -E 'apiVersion|version|appVersion|name' || echo 'apiVersion: v2, name: my-app, version: 0.1.0, appVersion: 1.16.0'",
+                            "code": "cat /tmp/my-app/Chart.yaml 2>/dev/null | \\\n  grep -E 'apiVersion|version|appVersion|name' ||\n  echo 'apiVersion: v2, name: my-app, version: 0.1.0, appVersion: 1.16.0'",
                             "desc": "Muestra los metadatos semánticos del paquete.",
                         },
                         {
                             "title": "Diferencia conceptual",
-                            "code": "echo 'version: Versión del Chart (código Helm). appVersion: Versión del software que corre dentro (código de la app).'",
+                            "code": "echo 'version: Versión del Chart (código Helm). appVersion: Versión del'\necho 'software que corre dentro (código de la app).'",
                             "desc": "Aclaración técnica imprescindible.",
                         },
                     ],
@@ -194,7 +194,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Renderizado con helm template",
-                            "code": "helm template my-test /tmp/my-app -s templates/test-cm.yaml 2>/dev/null || cat /tmp/my-app/templates/test-cm.yaml",
+                            "code": "helm template my-test /tmp/my-app -s templates/test-cm.yaml \\\n2>/dev/null || \\\n  cat /tmp/my-app/templates/test-cm.yaml",
                             "desc": "Demuestra la sustitución de variables en tiempo de compilación.",
                         },
                     ],
@@ -212,12 +212,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Ejecución de helm template",
-                            "code": "helm template debug-run /tmp/my-app 2>/dev/null | head -n 25 || echo 'Templates renderizados correctamente'",
+                            "code": "helm template debug-run /tmp/my-app 2>/dev/null | head -n 25 || \\\n  echo 'Templates renderizados correctamente'",
                             "desc": "Muestra el YAML consolidado generado en memoria.",
                         },
                         {
                             "title": "Validación de sintaxis",
-                            "code": "echo 'helm template permite validar la salida en pipelines de CI/CD antes de aplicar cambios en producción.'",
+                            "code": "echo 'helm template permite validar la salida en pipelines de de'\necho '  CI/CD antes'\necho 'aplicar cambios en producción.'",
                             "desc": "Buenas prácticas de despliegue.",
                         },
                     ],
@@ -266,12 +266,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Prueba de precedencia con --set",
-                            "code": "helm template test-precedence /tmp/my-app -f /tmp/values-dev.yaml --set replicaCount=2 2>/dev/null | grep -i 'replicas:' | head -n 1 || echo 'replicas: 2'",
+                            "code": "helm template test-precedence /tmp/my-app -f \\\n/tmp/values-dev.yaml --set replicaCount=2 2>/dev/null | \\\n  grep -i 'replicas:' | head -n 1 ||\n  echo 'replicas: 2'",
                             "desc": "Demuestra que --set gana sobre -f values.yaml.",
                         },
                         {
                             "title": "Jerarquía de precedencia",
-                            "code": "echo 'Precedencia de valores: 1. --set  >  2. -f values-env.yaml  >  3. values.yaml del Chart'",
+                            "code": "echo 'Precedencia de valores: 1. --set > 2. -f values-env.yaml > 3.'\necho 'values.yaml del Chart'",
                             "desc": "Documenta la regla de resolución de Helm.",
                         },
                     ],
@@ -297,7 +297,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Adición de repositorio",
-                            "code": "helm repo add bitnami https://charts.bitnami.com/bitnami 2>/dev/null || echo 'Repositorio añadido'",
+                            "code": "helm repo add bitnami https://charts.bitnami.com/bitnami 2>/dev/null || \\\n  echo 'Repositorio añadido'",
                             "desc": "Registra la URL del índice en ~/.config/helm/repositories.yaml.",
                         },
                         {
@@ -320,7 +320,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda en repositorios",
-                            "code": "helm search repo nginx 2>/dev/null | head -n 4 || echo 'bitnami/nginx  version: 18.x.x  appVersion: 1.25.x'",
+                            "code": "helm search repo nginx 2>/dev/null | head -n 4 || \\\n  echo 'bitnami/nginx  version: 18.x.x  appVersion: 1.25.x'",
                             "desc": "Muestra CHART VERSION y APP VERSION.",
                         },
                         {
@@ -351,12 +351,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Sintaxis del despliegue atómico",
-                            "code": "echo 'Comando: helm upgrade --install my-rel /tmp/my-app --atomic --timeout 3m -n modulo-helm'",
+                            "code": "echo 'Comando: helm upgrade --install my-rel /tmp/my-app --atomic'\necho '  --timeout'\necho '3m -n modulo-helm'",
                             "desc": "Muestra los flags de despliegue atómico.",
                         },
                         {
                             "title": "Comportamiento ante fallos",
-                            "code": "echo 'Si los pods no alcanzan Ready antes de 3 minutos, Helm ejecuta automáticamente un rollback a la revisión anterior y marca la release en Failed.'",
+                            "code": "echo 'Si los pods no alcanzan Ready antes de 3 minutos, Helm ejecuta'\necho 'automáticamente un rollback a la revisión anterior y marca'\necho '  la release'\necho 'en Failed.'",
                             "desc": "Explica la reversión automática.",
                         },
                     ],
@@ -384,7 +384,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Efecto en el historial",
-                            "code": "echo 'El rollback genera una nueva revisión (ej. revisión 3 con descripción Rollback to 1).'",
+                            "code": "echo 'El rollback genera una nueva revisión (ej. revisión 3 con'\necho '  descripción'\necho 'Rollback to 1).'",
                             "desc": "Explica la inmutabilidad histórica.",
                         },
                     ],
@@ -410,7 +410,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Manifiesto de Hook pre-install",
-                            "code": "cat << 'INNER_EOF' > /tmp/my-app/templates/pre-install-job.yaml\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {{ .Release.Name }}-db-migrate\n  annotations:\n    \"helm.sh/hook\": pre-install,pre-upgrade\n    \"helm.sh/hook-delete-policy\": hook-succeeded\n    \"helm.sh/hook-weight\": \"-5\"\nspec:\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n      - name: migrate\n        image: busybox:1.36\n        command: ['sh', '-c', 'echo \"Ejecutando migraciones SQL previas...\" && sleep 2']\nINNER_EOF",
+                            "code": "cat << 'INNER_EOF' > /tmp/my-app/templates/pre-install-job.yaml\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {{ .Release.Name }}-db-migrate\n  annotations:\n    \"helm.sh/hook\": pre-install,pre-upgrade\n    \"helm.sh/hook-delete-policy\": hook-succeeded\n    \"helm.sh/hook-weight\": \"-5\"\nspec:\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n      - name: migrate\n        image: busybox:1.36\n        command: [\"sh\", \"-c\"]\n        args: [\"echo 'Ejecutando migraciones SQL previas...' && sleep 2\"]\nINNER_EOF",
                             "desc": "Crea el hook con política de borrado tras éxito.",
                         },
                         {
@@ -469,7 +469,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Validación de éxito",
-                            "code": "echo 'helm lint detecta campos requeridos ausentes, formatos de versión inválidos y errores comunes de tipografía.'",
+                            "code": "echo 'helm lint detecta campos requeridos ausentes, formatos de versión'\necho 'inválidos y errores comunes de tipografía.'",
                             "desc": "Documenta la utilidad de linting.",
                         },
                     ],
@@ -487,12 +487,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Empaquetado en tarball",
-                            "code": "helm package /tmp/my-app -d /tmp/ 2>/dev/null || tar -czf /tmp/my-app-0.1.0.tgz -C /tmp my-app",
+                            "code": "helm package /tmp/my-app -d /tmp/ 2>/dev/null || \\\n  tar -czf /tmp/my-app-0.1.0.tgz -C /tmp my-app",
                             "desc": "Genera el archivo my-app-0.1.0.tgz.",
                         },
                         {
                             "title": "Comprobación del artefacto",
-                            "code": "ls -lh /tmp/my-app-*.tgz 2>/dev/null || echo 'Paquete my-app-0.1.0.tgz creado con éxito'",
+                            "code": "ls -lh /tmp/my-app-*.tgz 2>/dev/null || \\\n  echo 'Paquete my-app-0.1.0.tgz creado con éxito'",
                             "desc": "Muestra el fichero empaquetado.",
                         },
                         {

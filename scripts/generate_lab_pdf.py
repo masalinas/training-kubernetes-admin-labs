@@ -44,12 +44,13 @@ def generate_unified_html():
     h.append("<h1>KUBERNETES<br><span>ADMINISTRACIÓN</span></h1>")
     h.append("<div class='subtitle'>Cuaderno Práctico de Laboratorio • 214 Micro-Ejercicios y Solucionario Técnico Paso a Paso</div>")
     h.append("<div class='cover-meta'>")
-    h.append("<div class='meta-item'><div class='meta-label'>Versión Target</div><div class='meta-val'>Kubernetes v1.31 / v1.32</div></div>")
+    h.append("<div class='meta-item'><div class='meta-label'>Versión Target</div><div class='meta-val'>Kubernetes v1.28 - v1.31 (Kubeadm)</div></div>")
     h.append("<div class='meta-item'><div class='meta-label'>Estructura Dual</div><div class='meta-val'>Parte I: Enunciados • Parte II: Soluciones</div></div>")
     h.append("<div class='meta-item'><div class='meta-label'>Total Ejercicios</div><div class='meta-val'>214 Tareas Guiadas (2 por Diapositiva)</div></div>")
-    h.append("<div class='meta-item'><div class='meta-label'>Entornos de Práctica</div><div class='meta-val'>Minikube / Kind & Kubeadm Multi-Node</div></div>")
+    h.append("<div class='meta-item'><div class='meta-label'>Entornos de Práctica</div><div class='meta-val'>Kubeadm 2 Nodos (Ubuntu 22.04 LTS)</div></div>")
     h.append("</div>")
     h.append("<div style='margin-top: 30px; display: flex; gap: 12px;'>")
+    h.append("<a href='#lab-environment' class='link-btn' style='font-size: 8.5pt; padding: 6px 12px;'>Entorno Requerido &rarr;</a>")
     h.append("<a href='#student-guide' class='link-btn' style='font-size: 8.5pt; padding: 6px 12px;'>Guía del Alumno &rarr;</a>")
     h.append("<a href='#toc' class='link-btn' style='font-size: 8.5pt; padding: 6px 12px;'>Índice General &rarr;</a>")
     h.append("<a href='#divider-solutions' class='link-btn link-btn-sol' style='font-size: 8.5pt; padding: 6px 12px;'>Ir al Solucionario &rarr;</a>")
@@ -57,7 +58,60 @@ def generate_unified_html():
     h.append("</div>")
 
     # =========================================================================
-    # 2. Guía del Alumno y Preparación de Entorno
+    # 2. Entorno de Laboratorio Requerido (Kubeadm 2 Nodos)
+    # =========================================================================
+    h.append("<div class='page-break' id='lab-environment'>")
+    h.append("<div class='section-banner'><h2>Entorno de Laboratorio Requerido</h2><p>Clúster Kubeadm de Dos Nodos (Ubuntu 22.04 LTS), CNI Flannel, Local Path Provisioner y Addons</p></div>")
+
+    h.append("<div class='card-exercise'>")
+    h.append("<h3>Topología de Nodos y Dimensionamiento del Clúster</h3>")
+    h.append("<div class='exercise-body'>")
+    h.append("<p>Todos los ejercicios y soluciones de este manual han sido adaptados y validados para su ejecución en un clúster <strong>Kubernetes desplegado con Kubeadm</strong> formado por <strong>dos nodos físicos o virtuales</strong> sobre <strong>Ubuntu 22.04 LTS</strong>:</p>")
+    h.append("</div>")
+
+    h.append("<table class='toc-table' style='margin-bottom: 14px;'>")
+    h.append("<thead><tr><th style='width: 18%;'>Rol del Nodo</th><th style='width: 22%;'>Sistema Operativo</th><th style='width: 14%;'>Cómputo</th><th style='width: 16%;'>Memoria RAM</th><th style='width: 14%;'>Disco</th><th>Taints / Restricciones</th></tr></thead>")
+    h.append("<tbody>")
+    h.append("<tr><td><strong>Master</strong> (Control Plane)</td><td>Ubuntu 22.04 LTS</td><td>2 vCPU</td><td><strong>3.0 GB</strong></td><td>25.0 GB</td><td><code>node-role.kubernetes.io/control-plane:NoSchedule</code></td></tr>")
+    h.append("<tr><td><strong>Worker</strong> (Cargas de trabajo)</td><td>Ubuntu 22.04 LTS</td><td>2 vCPU</td><td><strong>2.0 GB</strong></td><td>20.0 GB</td><td><em>&lt;none&gt;</em> (adjudicación normal de pods)</td></tr>")
+    h.append("</tbody></table>")
+    h.append("</div>")
+
+    h.append("<div class='card-exercise'>")
+    h.append("<h3>Pila Tecnológica y Addons Instalados</h3>")
+    h.append("<div class='exercise-body'>")
+    h.append("<p>El clúster cuenta con la siguiente configuración de red, almacenamiento y utilidades de gestión:</p>")
+    h.append("</div>")
+
+    h.append("<table class='toc-table' style='margin-bottom: 12px;'>")
+    h.append("<thead><tr><th style='width: 22%;'>Componente</th><th style='width: 18%;'>Namespace</th><th style='width: 18%;'>Versión / Driver</th><th>Función y Comportamiento en los Laboratorios</th></tr></thead>")
+    h.append("<tbody>")
+    h.append("<tr><td><strong>CNI Network Plugin</strong></td><td><code>kube-flannel</code></td><td>Flannel (DaemonSet)</td><td>Overlay de red plano L3 mediante encapsulación VXLAN. Interconecta pods entre el nodo master y el worker (Módulo 01).</td></tr>")
+    h.append("<tr><td><strong>Dynamic Storage</strong></td><td><code>local-path-storage</code></td><td><code>rancher/local-path-provisioner/v0.0.37</code></td><td>Aprovisionador dinámico de almacenamiento local con StorageClass <code>local-path (default)</code> y modo <code>WaitForFirstConsumer</code> (Módulo 04).</td></tr>")
+    h.append("<tr><td><strong>Panel Gráfico Web</strong></td><td><code>kubernetes-dashboard</code></td><td>Kubernetes Dashboard</td><td>Interfaz gráfica oficial para inspección visual y monitorización de recursos del clúster.</td></tr>")
+    h.append("</tbody></table>")
+    h.append("</div>")
+
+    h.append("<div class='card-exercise'>")
+    h.append("<h3>Recursos No Instalados y Tratamiento Didáctico en los Laboratorios</h3>")
+    h.append("<div class='exercise-body'>")
+    h.append("<p>En clústeres educativos y entornos on-premise acotados, ciertos componentes avanzados no se encuentran instalados de serie. El manual incluye notas explícitas y diagnósticos para cada caso:</p>")
+    h.append("<ul>")
+    h.append("<li><strong>Sin drivers CSI externos (Diapositivas 41 y 48):</strong> No se dispone de drivers CSI complejos (como AWS EBS, Ceph RBD o hostpath-csi). <code>kubectl get csidrivers</code> devuelve vacío; el almacenamiento dinámico se resuelve directamente a través de <code>rancher.io/local-path</code>. No se dispone de expansión en caliente ni de CRDs de <code>VolumeSnapshot</code>.</li>")
+    h.append("<li><strong>Sin Metrics Server (Diapositivas 50, 71 y 96):</strong> El clúster no tiene instalado <code>metrics-server</code>. Al ejecutar <code>kubectl top nodes</code> o <code>kubectl top pods</code> la API devolverá que el servicio no está disponible, y los objetos HPA mostrarán <code>TARGETS: &lt;unknown&gt;/50%</code> reportando <code>unable to get metrics</code>.</li>")
+    h.append("<li><strong>Sin Ingress Controller preinstalado (Diapositivas 34 y 35):</strong> <code>kubectl get ingressclass</code> devuelve vacío. Los objetos Ingress se almacenan en etcd pero no enrutan tráfico web real hasta desplegar un controlador (como Ingress-NGINX).</li>")
+    h.append("<li><strong>Sin MetalLB / Cloud Provider (Diapositiva 33):</strong> Los servicios de tipo <code>LoadBalancer</code> permanecen permanentemente con <code>EXTERNAL-IP: &lt;pending&gt;</code>, comportamiento nativo en clústeres bare-metal.</li>")
+    h.append("<li><strong>Topología de 2 Nodos con Taint en Master (Diapositivas 56, 57 y 58):</strong> Las cargas de usuario van al worker por defecto. En el ejercicio 56.1 (Anti-Afinidad HA), se incluye una toleration para que las 2 réplicas se repartan exactamente entre el worker y el master.</li>")
+    h.append("</ul>")
+    h.append("</div>")
+
+    h.append("<div class='sol-step-title'>Comandos de Verificación del Entorno</div>")
+    h.append("<pre><code># 1. Comprobar nodos y taints\nkubectl get nodes -o wide\nkubectl describe node -l node-role.kubernetes.io/control-plane | grep -i taints\n\n# 2. Verificar CNI Flannel\nkubectl get ds -n kube-flannel && kubectl get pods -n kube-flannel -o wide\n\n# 3. Comprobar Local Path Provisioner y StorageClass\nkubectl get pods -n local-path-storage && kubectl get sc\n\n# 4. Verificar Kubernetes Dashboard\nkubectl get pods -n kubernetes-dashboard</code></pre>")
+    h.append("</div>")
+    h.append("</div>") # Fin lab-environment
+
+    # =========================================================================
+    # 2.5 Guía del Alumno y Metodología de Prácticas
     # =========================================================================
     h.append("<div class='page-break' id='student-guide'>")
     h.append("<div class='section-banner'><h2>Guía del Alumno y Metodología de Prácticas</h2><p>Instrucciones de trabajo, atajos de terminal y recomendaciones didácticas</p></div>")
@@ -259,14 +313,17 @@ def add_pdf_bookmarks(pdf_path):
     # Top-level bookmarks
     writer.add_outline_item("Portada Institucional", 0)
 
-    p_guide = get_page("student-guide") or 1
+    p_env = get_page("lab-environment") or 1
+    writer.add_outline_item("Entorno Requerido: Kubeadm 2 Nodos", p_env)
+
+    p_guide = get_page("student-guide") or 2
     writer.add_outline_item("Guía del Alumno y Metodología", p_guide)
 
-    p_toc = get_page("toc") or 2
+    p_toc = get_page("toc") or 3
     writer.add_outline_item("Índice General del Cuaderno", p_toc)
 
     # PARTE I: Enunciados
-    p_p1 = get_page("exercises-part") or get_page("ex-001-1") or 3
+    p_p1 = get_page("exercises-part") or get_page("ex-001-1") or 4
     root_p1 = writer.add_outline_item("PARTE I: Cuaderno de Ejercicios (214 Tareas)", p_p1)
 
     for mod in ALL_MODULES:

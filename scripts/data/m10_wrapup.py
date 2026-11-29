@@ -27,7 +27,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-conclusiones --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-conclusiones --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -81,12 +81,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Conteo consolidado de recursos",
-                            "code": "echo \"Namespaces:   $(kubectl get ns --no-headers | wc -l)\"\necho \"Deployments:  $(kubectl get deploy -A --no-headers | wc -l)\"\necho \"StatefulSets: $(kubectl get sts -A --no-headers | wc -l)\"\necho \"DaemonSets:   $(kubectl get ds -A --no-headers | wc -l)\"\necho \"Services:     $(kubectl get svc -A --no-headers | wc -l)\"\necho \"PVCs:         $(kubectl get pvc -A --no-headers | wc -l)\" ",
+                            "code": "echo \"Namespaces:   $(kubectl get ns --no-headers | wc -l)\"\necho \"Deployments:  $(kubectl get deploy -A --no-headers | wc -l)\"\necho \"StatefulSets: $(kubectl get sts -A --no-headers | wc -l)\"\necho \"DaemonSets:   $(kubectl get ds -A --no-headers | wc -l)\"\necho \"Services:     $(kubectl get svc -A --no-headers | wc -l)\"\necho \"PVCs:         $(kubectl get pvc -A --no-headers | wc -l)\"",
                             "desc": "Imprime el cuadro de mando de recursos del clúster.",
                         },
                         {
                             "title": "Verificación de estabilidad",
-                            "code": "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded",
+                            "code": "kubectl get pods -A \\\n  --field-selector=status.phase!=Running,status.phase!=Succeeded",
                             "desc": "Confirma que no hay cargas rotas en ningún namespace.",
                         },
                     ],
@@ -104,12 +104,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Filtrado de eventos de advertencia",
-                            "code": "kubectl get events -A --field-selector type=Warning --sort-by='.metadata.creationTimestamp' 2>/dev/null | tail -n 10 || echo 'No hay eventos de tipo Warning en el clúster'",
+                            "code": "kubectl get events -A --field-selector type=Warning \\\n--sort-by='.metadata.creationTimestamp' 2>/dev/null | \\\n  tail -n 10 ||\n  echo 'No hay eventos de tipo Warning en el clúster'",
                             "desc": "Aísla problemas de conectividad, caídas o cuotas excedidas.",
                         },
                         {
                             "title": "Diagnóstico de normalidad",
-                            "code": "echo 'Un clúster sano en producción debe tener un ratio de Warnings cercano a cero.'",
+                            "code": "echo 'Un clúster sano en producción debe tener un ratio de cercano'\necho '  Warnings'\necho 'a cero.'",
                             "desc": "Criterio de referencia para operaciones de Día 2.",
                         },
                     ],
@@ -135,12 +135,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Configuración de alias y variables de velocidad",
-                            "code": "alias k=kubectl\nsource <(kubectl completion bash)\ncomplete -F __start_kubectl k\nexport do=\"--dry-run=client -o yaml\"\nexport now=\"--force --grace-period=0\" ",
+                            "code": "alias k=kubectl\nsource <(kubectl completion bash)\ncomplete -F __start_kubectl k\nexport do=\"--dry-run=client -o yaml\"\nexport now=\"--force --grace-period=0\"",
                             "desc": "Configura los atajos oficiales recomendados por la Linux Foundation.",
                         },
                         {
                             "title": "Prueba de velocidad imperativa",
-                            "code": "k run fast-pod --image=nginx:alpine $do > /tmp/fast.yaml && head -n 8 /tmp/fast.yaml && rm /tmp/fast.yaml",
+                            "code": "k run fast-pod --image=nginx:alpine $do > /tmp/fast.yaml && \\\nhead -n 8 /tmp/fast.yaml && \\\n  rm /tmp/fast.yaml",
                             "desc": "Genera el esqueleto YAML de un pod en 1 segundo sin tocar el clúster.",
                         },
                     ],
@@ -158,12 +158,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación rápida de deployment",
-                            "code": "k create deployment cka-target --image=nginx:alpine --replicas=2 -n modulo-conclusiones",
+                            "code": "k create deployment cka-target \\\n  --image=nginx:alpine --replicas=2 -n modulo-conclusiones",
                             "desc": "Crea el deployment.",
                         },
                         {
                             "title": "Exposición instantánea de servicio",
-                            "code": "k expose deployment cka-target --port=8080 --target-port=80 --name=cka-target-svc -n modulo-conclusiones",
+                            "code": "k expose deployment cka-target --port=8080 --target-port=80 \\\n  --name=cka-target-svc -n modulo-conclusiones",
                             "desc": "Crea el servicio asociado en un único paso.",
                         },
                         {
@@ -173,7 +173,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Limpieza inmediata",
-                            "code": "k delete deployment,svc cka-target cka-target-svc -n modulo-conclusiones $now 2>/dev/null",
+                            "code": "k delete deployment,svc cka-target cka-target-svc \\\n  -n modulo-conclusiones $now 2>/dev/null",
                             "desc": "Limpia con borrado instantáneo.",
                         },
                     ],
@@ -204,7 +204,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Top 3 de plugins indispensables",
-                            "code": "echo '1. kubectl-ctx / kubectl-ns: Alternancia instantánea entre clústeres y namespaces.'\necho '2. kubectl-neat: Limpia metadatos irrelevantes (creationTimestamp, status, uid) de los YAMLs exportados.'\necho '3. k9s: Consola interactiva de terminal en curses para navegación visual ultrarrápida del clúster.'",
+                            "code": "echo '1. kubectx / kubens: Alternancia entre clústeres y ns.'\necho '2. kubectl-neat: Limpia metadatos de YAMLs exportados.'\necho '3. k9s: Consola interactiva para monitorización de clúster.'",
                             "desc": "Resumen de herramientas de cabecera del administrador.",
                         },
                     ],
@@ -227,7 +227,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Eliminación en bloque de namespaces de laboratorio",
-                            "code": "kubectl delete ns modulo-workloads modulo-redes modulo-storage modulo-scheduling modulo-seguridad modulo-observabilidad modulo-helm modulo-dia2 modulo-conclusiones --timeout=120s 2>/dev/null || echo 'Namespaces eliminados o en proceso de cierre'",
+                            "code": "kubectl delete ns modulo-workloads modulo-redes \\\nmodulo-storage modulo-scheduling modulo-seguridad \\\nmodulo-observabilidad modulo-helm modulo-dia2 \\\nmodulo-conclusiones --timeout=120s 2>/dev/null || \\\n  echo 'Namespaces eliminados o en proceso de cierre'",
                             "desc": "Limpia la totalidad de cargas del curso.",
                         },
                         {

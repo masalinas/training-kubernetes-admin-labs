@@ -55,7 +55,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de latencia y estado",
-                            "code": "kubectl cluster-info dump --output-directory=/tmp/k8s-cluster-summary || kubectl get nodes",
+                            "code": "kubectl cluster-info dump --output-directory=/tmp/k8s-cluster-summary || \\\n  kubectl get nodes",
                             "desc": "Verifica que el apiserver responde con código HTTP 200.",
                         },
                     ],

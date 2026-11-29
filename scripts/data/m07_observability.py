@@ -27,7 +27,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-observabilidad --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-observabilidad --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -55,7 +55,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de métricas de etcd en apiserver",
-                            "code": "kubectl get --raw /metrics | grep -E '^etcd_request_duration_seconds_count' | head -n 3",
+                            "code": "kubectl get --raw /metrics | \\\ngrep -E '^etcd_request_duration_seconds_count' | \\\n  head -n 3",
                             "desc": "Muestra latencias de interacción con etcd.",
                         },
                     ],
@@ -81,12 +81,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del pod emisor de logs",
-                            "code": "kubectl run log-emitter --image=busybox:1.36 -n modulo-observabilidad --restart=Never -- sh -c 'while true; do echo \"Transacción procesada ID=$RANDOM\"; sleep 2; done'",
+                            "code": "kubectl run log-emitter --image=busybox:1.36 -n modulo-observabilidad \\\n--restart=Never -- sh -c 'while true; do echo \"Transacción procesada \\\nID=$RANDOM\"; sleep 2; done'",
                             "desc": "Genera logs continuos.",
                         },
                         {
                             "title": "Streaming con timestamps",
-                            "code": "kubectl logs log-emitter -n modulo-observabilidad -f --timestamps --tail=5 & PID=$! && sleep 5 && kill $PID",
+                            "code": "kubectl logs log-emitter -n modulo-observabilidad -f \\\n--timestamps --tail=5 & PID=$! && \\\nsleep 5 && \\\n  kill $PID",
                             "desc": "Muestra la traza en vivo con fecha y hora exacta.",
                         },
                     ],
@@ -104,12 +104,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Inspección de ruta de logs",
-                            "code": "ls -l /var/log/pods/ 2>/dev/null | grep modulo-observabilidad || echo 'Ruta: /var/log/pods/<namespace>_<pod-name>_<pod-uid>/<container-name>/<retry>.log'",
+                            "code": "ls -l /var/log/pods/ 2>/dev/null | grep modulo-observabilidad || \\\n  echo 'Ruta: /var/log/pods/<ns>_<pod>_<uid>/<container>/<retry>.log'",
                             "desc": "Muestra el enlace simbólico hacia /var/lib/docker/containers o containerd.",
                         },
                         {
                             "title": "Verificación de formato JSON/CRI",
-                            "code": "echo 'Los logs se escriben en formato CRI: <timestamp> <stdout/stderr> <F/P> <message>'",
+                            "code": "echo 'Los logs se escriben en formato CRI: <timestamp> <F/P>'\necho '  <stdout/stderr>'\necho '<message>'",
                             "desc": "Explica el formato estándar procesado por agentes de logging.",
                         },
                     ],
@@ -222,12 +222,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Parcheo a ruta errónea",
-                            "code": "kubectl patch pod web-probes-expert -n modulo-observabilidad --type=strategic -p '{\"spec\":{\"containers\":[{\"name\":\"nginx\",\"livenessProbe\":{\"httpGet\":{\"path\":\"/ruta-invalida\"}}}]}}' 2>/dev/null || kubectl get pod web-probes-expert -n modulo-observabilidad",
+                            "code": "PATCH='{\"spec\":{\"containers\":[{\"name\":\"nginx\",'\nPATCH+='\"livenessProbe\":{\"httpGet\":{\"path\":\"/ruta-invalida\"}}}]}}'\nkubectl patch pod web-probes-expert -n modulo-observabilidad \\\n  --type=strategic -p \"$PATCH\" 2>/dev/null || \\\n  kubectl get pod web-probes-expert -n modulo-observabilidad",
                             "desc": "Las sondas de pods en ejecución no son mutables directamente, requiere recrear.",
                         },
                         {
                             "title": "Comprobación de inmutabilidad",
-                            "code": "echo 'Las sondas de un Pod ya en ejecución son inmutables; se deben actualizar en el Deployment o recreando el Pod.'",
+                            "code": "echo 'Las sondas de un Pod ya en ejecución son inmutables; se deben'\necho 'actualizar en el Deployment o recreando el Pod.'",
                             "desc": "Concepto arquitectónico clave de Kubernetes.",
                         },
                     ],
@@ -253,12 +253,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Análisis del antipatrón",
-                            "code": "echo 'ANTIPATRÓN: LivenessProbe -> curl http://localhost/health (que hace SELECT a Postgres)'\necho 'PROBLEMA: Si la BD se satura por 30s, TODOS los pods de la API fallan su liveness simultáneamente.'\necho 'EFECTO: Kubelet mata y reinicia los 100 pods de la API a la vez, saturando aún más la BD al reiniciar.'",
+                            "code": "echo 'ANTIPATRÓN: LivenessProbe con comprobación de Postgres'\necho 'PROBLEMA: Si la BD se satura, TODOS los pods fallan liveness.'\necho 'EFECTO: Kubelet reinicia los 100 pods en masa empeorando la BD.'",
                             "desc": "Muestra el mecanismo de amplificación del fallo.",
                         },
                         {
                             "title": "Buenas prácticas",
-                            "code": "echo 'SOLUCIÓN: Liveness comprueba solo estado local del proceso; Readiness puede verificar dependencias con umbrales conservadores.'",
+                            "code": "echo 'SOLUCIÓN: Liveness comprueba solo estado local del proceso;'\necho '  Readiness'\necho 'puede verificar dependencias con umbrales conservadores.'",
                             "desc": "Regla de oro de arquitectura Cloud-Native.",
                         },
                     ],
@@ -276,7 +276,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Eliminación de pods",
-                            "code": "kubectl delete pod log-emitter probe-demo web-probes-expert -n modulo-observabilidad --now 2>/dev/null",
+                            "code": "kubectl delete pod log-emitter probe-demo web-probes-expert -n \\\nmodulo-observabilidad --now 2>/dev/null",
                             "desc": "Elimina los pods síncronamente.",
                         },
                         {
@@ -312,7 +312,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección de anotaciones",
-                            "code": "kubectl get pod prometheus-target -n modulo-observabilidad -o jsonpath='{.metadata.annotations}'",
+                            "code": "JP='{.metadata.annotations}'\nkubectl get pod prometheus-target -n modulo-observabilidad \\\n-o jsonpath=\"$JP\"",
                             "desc": "Muestra las tres claves de prometheus.io registradas.",
                         },
                     ],
@@ -330,12 +330,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de CRDs de Prometheus",
-                            "code": "kubectl get crd | grep 'monitoring.coreos.com' || echo 'Prometheus Operator no instalado en este entorno'",
+                            "code": "kubectl get crd | grep 'monitoring.coreos.com' || \\\n  echo 'Prometheus Operator no instalado en este entorno'",
                             "desc": "Muestra servicemonitors, podmonitors, prometheuses, etc.",
                         },
                         {
                             "title": "Inspección de ServiceMonitors existentes",
-                            "code": "kubectl get servicemonitors -A 2>/dev/null || echo 'No hay objetos ServiceMonitor configurados'",
+                            "code": "kubectl get servicemonitors -A 2>/dev/null || \\\n  echo 'No hay objetos ServiceMonitor configurados'",
                             "desc": "Lista los puntos de recolección declarativos.",
                         },
                     ],
@@ -361,7 +361,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de Grafana en todos los namespaces",
-                            "code": "kubectl get svc -A | grep -i grafana || echo 'Servicio: grafana en namespace monitoring'",
+                            "code": "kubectl get svc -A | grep -i grafana || \\\n  echo 'Servicio: grafana en namespace monitoring'",
                             "desc": "Localiza el servicio de visualización.",
                         },
                         {
@@ -384,12 +384,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Listado de dashboards declarativos",
-                            "code": "kubectl get cm -A -l grafana_dashboard=1 2>/dev/null || echo 'Dashboards cargados por ConfigMap sidecar'",
+                            "code": "kubectl get cm -A -l grafana_dashboard=1 2>/dev/null || \\\n  echo 'Dashboards cargados por ConfigMap sidecar'",
                             "desc": "Muestra los JSONs de paneles empaquetados como ConfigMap.",
                         },
                         {
                             "title": "Explicación de la arquitectura",
-                            "code": "echo 'Un contenedor sidecar vigila estos ConfigMaps y usa la API REST de Grafana para publicar el dashboard al instante.'",
+                            "code": "echo 'Un contenedor sidecar vigila estos ConfigMaps y usa la API REST de'\necho 'Grafana para publicar el dashboard al instante.'",
                             "desc": "Describe el patrón GitOps para paneles de métricas.",
                         },
                     ],
@@ -415,12 +415,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de agentes de logs",
-                            "code": "kubectl get ds -A | grep -iE 'log|fluent|promtail|vector' || echo 'No hay agentes de logging centralizado instalados'",
+                            "code": "kubectl get ds -A | grep -iE 'log|fluent|promtail|vector' || \\\n  echo 'No hay agentes de logging centralizado instalados'",
                             "desc": "Muestra los recolectores desplegados por nodo.",
                         },
                         {
                             "title": "Inspección de montajes del host",
-                            "code": "echo 'Los recolectores montan /var/log/pods del host en modo readOnly para procesar los flujos de log.'",
+                            "code": "echo 'Los recolectores montan /var/log/pods del host en modo readOnly para'\necho 'procesar los flujos de log.'",
                             "desc": "Explica el punto de captura de datos.",
                         },
                     ],
@@ -438,12 +438,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Despliegue de réplicas de prueba",
-                            "code": "kubectl create deployment log-test --image=nginx:alpine --replicas=2 -n modulo-observabilidad",
+                            "code": "kubectl create deployment log-test --image=nginx:alpine --replicas=2 -n \\\n  modulo-observabilidad",
                             "desc": "Crea 2 pods de prueba.",
                         },
                         {
                             "title": "Consulta combinada con label selector",
-                            "code": "sleep 4 && kubectl logs -l app=log-test -n modulo-observabilidad --prefix=true",
+                            "code": "sleep 4 && \\\n  kubectl logs -l app=log-test -n modulo-observabilidad --prefix=true",
                             "desc": "Muestra logs de ambas réplicas con el prefijo [pod/name] al inicio de cada línea.",
                         },
                         {
@@ -507,12 +507,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Filtrado con field-selector",
-                            "code": "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded",
+                            "code": "kubectl get pods -A \\\n  --field-selector=status.phase!=Running,status.phase!=Succeeded",
                             "desc": "Aísla al instante cualquier pod en Pending, Failed o CrashLoopBackOff.",
                         },
                         {
                             "title": "Conteo de pods degradados",
-                            "code": "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded --no-headers | wc -l",
+                            "code": "kubectl get pods -A \\\n  --field-selector=status.phase!=Running,status.phase!=Succeeded \\\n--no-headers | \\\n  wc -l",
                             "desc": "Devuelve '0' si el clúster está en perfecto estado de salud.",
                         },
                     ],
@@ -548,7 +548,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección del evento FailedScheduling",
-                            "code": "kubectl describe pod pending-cpu -n modulo-observabilidad | grep -A 2 'FailedScheduling'",
+                            "code": "kubectl describe pod pending-cpu -n modulo-observabilidad | \\\n  grep -A 2 'FailedScheduling'",
                             "desc": "Muestra '0/N nodes are available: N Insufficient cpu.'",
                         },
                     ],
@@ -571,7 +571,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Recreación con recursos razonables",
-                            "code": "kubectl run pending-cpu --image=busybox:1.36 -n modulo-observabilidad --restart=Never --requests='cpu=50m' -- sleep 3600",
+                            "code": "kubectl run pending-cpu --image=busybox:1.36 -n modulo-observabilidad \\\n--restart=Never --requests='cpu=50m' -- sleep 3600",
                             "desc": "Lanza el pod con 50m.",
                         },
                         {
@@ -607,7 +607,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Despliegue del pod con fallo programado",
-                            "code": "kubectl run crash-app --image=busybox:1.36 -n modulo-observabilidad --restart=Always -- sh -c 'echo Error fatal en inicio && exit 1'",
+                            "code": "kubectl run crash-app --image=busybox:1.36 -n \\\nmodulo-observabilidad --restart=Always \\\n  -- sh -c 'echo Error fatal en inicio && \\\n  exit 1'",
                             "desc": "Provoca salida con exit code 1.",
                         },
                         {
@@ -635,7 +635,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección del Exit Code en describe",
-                            "code": "kubectl describe pod crash-app -n modulo-observabilidad | grep -E 'Exit Code:|Reason:'",
+                            "code": "kubectl describe pod crash-app -n modulo-observabilidad | \\\n  grep -E 'Exit Code:|Reason:'",
                             "desc": "Muestra 'Exit Code: 1' y 'Reason: Error'.",
                         },
                         {
@@ -671,7 +671,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación del evento OOMKilled",
-                            "code": "sleep 4 && kubectl describe pod oom-victim -n modulo-observabilidad | grep -E 'OOMKilled|Exit Code: 137'",
+                            "code": "sleep 4 && \\\n  kubectl describe pod oom-victim -n modulo-observabilidad | \\\n    grep -E 'OOMKilled|Exit Code: 137'",
                             "desc": "Confirma que el kernel mató el contenedor con señal 9.",
                         },
                     ],
@@ -694,12 +694,12 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Recreación con límite suficiente (150Mi)",
-                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: oom-victim\n  namespace: modulo-observabilidad\nspec:\n  restartPolicy: Never\n  containers:\n  - name: mem-eater\n    image: python:3.9-slim\n    command: [\"python\", \"-c\", \"x = ' ' * (100 * 1024 * 1024); print('Memoria asignada con éxito')\"]\n    resources:\n      limits:\n        memory: \"150Mi\"\nINNER_EOF",
+                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: oom-victim\n  namespace: modulo-observabilidad\nspec:\n  restartPolicy: Never\n  containers:\n  - name: mem-eater\n    image: python:3.9-slim\n    command: [\"python\", \"-c\"]\n    args:\n    - |\n      x = ' ' * (100 * 1024 * 1024)\n      print('Memoria asignada con éxito')\n    resources:\n      limits:\n        memory: \"150Mi\"\nINNER_EOF",
                             "desc": "Asigna memoria suficiente para los 100MB.",
                         },
                         {
                             "title": "Validación de éxito",
-                            "code": "sleep 3 && kubectl logs oom-victim -n modulo-observabilidad | grep 'Memoria asignada con éxito'",
+                            "code": "sleep 3 && \\\n  kubectl logs oom-victim -n modulo-observabilidad | \\\n    grep 'Memoria asignada con éxito'",
                             "desc": "Confirma que la ejecución terminó en Complete.",
                         },
                         {
@@ -753,7 +753,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Test de resolución interna y externa",
-                            "code": "kubectl run dns-healthcheck --rm -it -n modulo-observabilidad --image=busybox:1.36 --restart=Never -- nslookup kubernetes.default",
+                            "code": "kubectl run dns-healthcheck --rm -it -n modulo-observabilidad \\\n--image=busybox:1.36 --restart=Never -- nslookup kubernetes.default",
                             "desc": "Debe devolver la IP 10.96.0.1 (IP del apiserver interno).",
                         },
                         {

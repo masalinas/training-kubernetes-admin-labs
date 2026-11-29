@@ -21,7 +21,7 @@ def build_m05(slides):
                 "constraints": "Verifique que el contexto queda fijado correctamente.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-scheduling --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace."},
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-scheduling --dry-run=client -o yaml | \\\n  kubectl apply -f -", "desc": "Crea el namespace."},
                         {"title": "Fijación del contexto", "code": "kubectl config set-context --current --namespace=modulo-scheduling", "desc": "Fija el namespace activo."}
                     ],
                     "gotcha": "Controlar qué namespace aloja cada workload permite aplicar cuotas de CPU/RAM granulares sin penalizar a otros equipos."
@@ -35,8 +35,8 @@ def build_m05(slides):
                 "constraints": "Utilice `kubectl get node` con formato jsonpath.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta de capacidad y asignable", "code": "kubectl get nodes -o custom-columns=NODE:.metadata.name,CAP_CPU:.status.capacity.cpu,ALLOC_CPU:.status.allocatable.cpu,CAP_MEM:.status.capacity.memory,ALLOC_MEM:.status.allocatable.memory", "desc": "Compara capacidad física vs recursos libres para pods."},
-                        {"title": "Diferencia de reserva de sistema", "code": "kubectl describe node $(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') | grep -A 8 'Allocatable:'", "desc": "Muestra la deducción realizada para el sistema operativo y el kubelet."}
+                        {"title": "Consulta de capacidad y asignable", "code": "COLS='NODE:.metadata.name,CAP_CPU:.status.capacity.cpu'\nCOLS+=',ALLOC_CPU:.status.allocatable.cpu,CAP_MEM:.status.capacity.memory'\nCOLS+=',ALLOC_MEM:.status.allocatable.memory'\nkubectl get nodes -o custom-columns=\"$COLS\"", "desc": "Compara capacidad física vs recursos libres para pods."},
+                        {"title": "Diferencia de reserva de sistema", "code": "JP='{.items[0].metadata.name}'\nkubectl describe node $(kubectl get nodes -o jsonpath=\"$JP\") | \\\n  grep -A 8 'Allocatable:'", "desc": "Muestra la deducción realizada para el sistema operativo y el kubelet."}
                     ],
                     "gotcha": "`Allocatable` = `Capacity` - `kube-reserved` - `system-reserved` - `eviction-threshold`. El scheduler solo usa `Allocatable` al calcular si un pod cabe en el nodo."
                 }
@@ -57,10 +57,10 @@ def build_m05(slides):
                 "constraints": "Metrics Server debe estar instalado y respondiendo.",
                 "solution": {
                     "steps": [
-                        {"title": "Consumo de nodos", "code": "kubectl top nodes 2>/dev/null || echo 'Metrics Server no instalado o arrancando'", "desc": "Muestra CPU(cores), CPU%, MEMORY(bytes) y MEMORY% de cada nodo."},
-                        {"title": "Consumo de pods de sistema", "code": "kubectl top pods -n kube-system 2>/dev/null | head -n 5 || echo 'Metrics server no disponible'", "desc": "Muestra el consumo de los pods del plano de control."}
+                        {"title": "Consumo de nodos", "code": "kubectl top nodes 2>/dev/null || \\\n  echo 'Metrics API no disponible (metrics-server no instalado)'", "desc": "Muestra consumo o informa de la ausencia del servidor de métricas."},
+                        {"title": "Registro de la API de métricas", "code": "kubectl get apiservices | grep 'metrics.k8s.io' || \\\n  echo 'APIService v1beta1.metrics.k8s.io no registrada'", "desc": "Comprueba si la API metrics.k8s.io está registrada."}
                     ],
-                    "gotcha": "En Minikube local se habilita ejecutando `minikube addons enable metrics-server`. En producción es imprescindible para que funcione el HPA (Autoscaling)."
+                    "gotcha": "Nota de entorno: En este clúster de prácticas no está instalado `metrics-server`. La ausencia de esta API impide ejecutar `kubectl top` y provoca que el HPA reporte `<unknown>`. Para instalarlo en kubeadm se aplica el manifiesto oficial con el flag `--kubelet-insecure-tls`."
                 }
             },
             {
@@ -71,8 +71,8 @@ def build_m05(slides):
                 "constraints": "Elimine el pod de inmediato para no saturar la máquina virtual.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del pod sin límites", "code": "kubectl run noisy-pod --image=busybox:1.36 -n modulo-scheduling --restart=Never -- sh -c 'sleep 3600'", "desc": "Crea el pod sin especificar requests ni limits."},
-                        {"title": "Inspección de recursos vacíos", "code": "kubectl get pod noisy-pod -n modulo-scheduling -o jsonpath='{.spec.containers[0].resources}'", "desc": "Devuelve '{}' demostrando que no tiene restricciones impuestas."},
+                        {"title": "Creación del pod sin límites", "code": "kubectl run noisy-pod --image=busybox:1.36 -n modulo-scheduling \\\n--restart=Never -- sh -c 'sleep 3600'", "desc": "Crea el pod sin especificar requests ni limits."},
+                        {"title": "Inspección de recursos vacíos", "code": "JP='{.spec.containers[0].resources}'\nkubectl get pod noisy-pod -n modulo-scheduling -o jsonpath=\"$JP\"", "desc": "Devuelve '{}' demostrando que no tiene restricciones impuestas."},
                         {"title": "Limpieza preventiva", "code": "kubectl delete pod noisy-pod -n modulo-scheduling --now", "desc": "Elimina el pod."}
                     ],
                     "gotcha": "Un contenedor sin límites de memoria puede consumir toda la RAM del nodo hasta provocar que el kernel ejecute el OOM Killer contra procesos críticos del host."
@@ -112,7 +112,7 @@ spec:
         cpu: "250m"
         memory: "256Mi"
 INNER_EOF""", "desc": "Aplica requests y limits."},
-                        {"title": "Inspección de recursos aplicados", "code": "kubectl get pod resource-tuned -n modulo-scheduling -o jsonpath='{.spec.containers[0].resources}'", "desc": "Muestra los bloques limits y requests fijados."}
+                        {"title": "Inspección de recursos aplicados", "code": "JP='{.spec.containers[0].resources}'\nkubectl get pod resource-tuned -n modulo-scheduling -o jsonpath=\"$JP\"", "desc": "Muestra los bloques limits y requests fijados."}
                     ],
                     "gotcha": "100m significa 100 millicores (0.1 vCPU). La CPU es un recurso compresible (throttling), mientras que la memoria es no compresible (provoca OOMKilled si se supera el limit)."
                 }
@@ -125,8 +125,8 @@ INNER_EOF""", "desc": "Aplica requests y limits."},
                 "constraints": "256Mi equivale exactamente a 268435456 bytes.",
                 "solution": {
                     "steps": [
-                        {"title": "Lectura de cgroups de memoria", "code": "kubectl exec -it resource-tuned -n modulo-scheduling -- sh -c 'cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null'", "desc": "Devuelve '268435456' en bytes."},
-                        {"title": "Comprobación de cuota CFS de CPU", "code": "kubectl exec -it resource-tuned -n modulo-scheduling -- sh -c 'cat /sys/fs/cgroup/cpu.max 2>/dev/null || cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2>/dev/null'", "desc": "Muestra la cuota de tiempo asignada por el kernel scheduler."}
+                        {"title": "Lectura de cgroups de memoria", "code": "kubectl exec -it resource-tuned -n modulo-scheduling -- sh -c 'cat /sys/fs/cgroup/memory.max 2>/dev/null || \\\n  cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null'", "desc": "Devuelve '268435456' en bytes."},
+                        {"title": "Comprobación de cuota CFS de CPU", "code": "kubectl exec -it resource-tuned -n modulo-scheduling -- sh -c 'cat /sys/fs/cgroup/cpu.max 2>/dev/null || \\\n  cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us 2>/dev/null'", "desc": "Muestra la cuota de tiempo asignada por el kernel scheduler."}
                     ],
                     "gotcha": "Kubernetes no limita la CPU de forma mágica: delega en el Completely Fair Scheduler (CFS) del kernel de Linux aplicando cuotas en microsegundos."
                 }
@@ -165,7 +165,7 @@ spec:
         cpu: "150m"
         memory: "128Mi"
 INNER_EOF""", "desc": "Requests y limits idénticos garantizan QoS Guaranteed."},
-                        {"title": "Comprobación de qosClass", "code": "kubectl get pod qos-guaranteed -n modulo-scheduling -o jsonpath='{.status.qosClass}'", "desc": "Debe devolver exactamente 'Guaranteed'."}
+                        {"title": "Comprobación de qosClass", "code": "JP='{.status.qosClass}'\nkubectl get pod qos-guaranteed -n modulo-scheduling -o jsonpath=\"$JP\"", "desc": "Debe devolver exactamente 'Guaranteed'."}
                     ],
                     "gotcha": "Los pods `Guaranteed` reciben un `oom_score_adj` de -997 en Linux, siendo los últimos candidatos que el sistema operativo matará si se agota la memoria del nodo."
                 }
@@ -178,8 +178,8 @@ INNER_EOF""", "desc": "Requests y limits idénticos garantizan QoS Guaranteed."}
                 "constraints": "Liste en una única tabla los nombres de pods y su clase QoS calculada.",
                 "solution": {
                     "steps": [
-                        {"title": "Despliegue de Pod BestEffort", "code": "kubectl run qos-besteffort --image=busybox:1.36 -n modulo-scheduling --restart=Never -- sleep 3600", "desc": "Sin especificar ningún recurso."},
-                        {"title": "Tabla comparativa de QoS", "code": "kubectl get pods -n modulo-scheduling -o custom-columns=POD:.metadata.name,QOS_CLASS:.status.qosClass", "desc": "Muestra Guaranteed, Burstable y BestEffort en el listado."},
+                        {"title": "Despliegue de Pod BestEffort", "code": "kubectl run qos-besteffort --image=busybox:1.36 -n modulo-scheduling \\\n--restart=Never -- sleep 3600", "desc": "Sin especificar ningún recurso."},
+                        {"title": "Tabla comparativa de QoS", "code": "COLS='POD:.metadata.name,QOS_CLASS:.status.qosClass'\nkubectl get pods -n modulo-scheduling -o custom-columns=\"$COLS\"", "desc": "Muestra Guaranteed, Burstable y BestEffort en el listado."},
                         {"title": "Limpieza parcial", "code": "kubectl delete pod qos-besteffort -n modulo-scheduling --now", "desc": "Elimina el pod temporal."}
                     ],
                     "gotcha": "En situaciones de estrés de nodo, los primeros pods en ser eliminados son los `BestEffort`, seguidos de los `Burstable` que exceden sus requests."
@@ -244,8 +244,8 @@ spec:
       memory: "64Mi"
     type: Container
 INNER_EOF""", "desc": "Define valores por omisión y máximos."},
-                        {"title": "Prueba de inyección automática", "code": "kubectl run auto-injected --image=busybox:1.36 -n modulo-scheduling --restart=Never -- sleep 3600", "desc": "Lanza pod sin declarar resources."},
-                        {"title": "Verificación de recursos inyectados", "code": "kubectl get pod auto-injected -n modulo-scheduling -o jsonpath='{.spec.containers[0].resources}'", "desc": "Muestra los requests 100m/64Mi inyectados por el LimitRange."},
+                        {"title": "Prueba de inyección automática", "code": "kubectl run auto-injected --image=busybox:1.36 -n modulo-scheduling \\\n--restart=Never -- sleep 3600", "desc": "Lanza pod sin declarar resources."},
+                        {"title": "Verificación de recursos inyectados", "code": "JP='{.spec.containers[0].resources}'\nkubectl get pod auto-injected -n modulo-scheduling -o jsonpath=\"$JP\"", "desc": "Muestra los requests 100m/64Mi inyectados por el LimitRange."},
                         {"title": "Limpieza", "code": "kubectl delete pod auto-injected -n modulo-scheduling --now", "desc": "Limpia el pod."}
                     ],
                     "gotcha": "El `LimitRange` opera a nivel de Mutating Admission Webhook modificando el manifiesto antes de que sea validado y persistido en etcd."
@@ -263,11 +263,11 @@ INNER_EOF""", "desc": "Define valores por omisión y máximos."},
                 "id": "ex-054-1", "number": "54.1",
                 "title": "Etiquetado manual de un Nodo del clúster",
                 "objective": "Identificar nodos con características físicas específicas (como SSD, GPU o entorno).",
-                "statement": "Asigne la etiqueta `disktype=fast-ssd` y `datacenter=madrid` al primer nodo disponible del clúster.",
+                "statement": "Asigne la etiqueta `disktype=fast-ssd` y `datacenter=madrid` al nodo activo del clúster.",
                 "constraints": "Verifique que las etiquetas se reflejan en el listado de nodos.",
                 "solution": {
                     "steps": [
-                        {"title": "Etiquetado de nodo", "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') && kubectl label node $NODE_NAME disktype=fast-ssd datacenter=madrid --overwrite", "desc": "Asigna las etiquetas clave-valor."},
+                        {"title": "Etiquetado de nodo", "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}') && \\\n  kubectl label node $NODE_NAME disktype=fast-ssd datacenter=madrid --overwrite", "desc": "Asigna las etiquetas clave-valor al nodo worker del clúster."},
                         {"title": "Filtrado de nodos por etiqueta", "code": "kubectl get nodes -l disktype=fast-ssd --show-labels", "desc": "Muestra solo los nodos que cumplen la etiqueta."}
                     ],
                     "gotcha": "Evite usar prefijos reservados como `kubernetes.io/` o `k8s.io/` en sus etiquetas personalizadas salvo que esté configurando parámetros nativos del sistema."
@@ -386,12 +386,12 @@ INNER_EOF""", "desc": "Afinidad blanda con peso 80."},
             {
                 "id": "ex-056-1", "number": "56.1",
                 "title": "Despliegue de Anti-Afinidad de Pods para Alta Disponibilidad",
-                "objective": "Evitar que dos réplicas de una aplicación crítica residan en el mismo nodo físico.",
-                "statement": "Despliegue un Deployment de 2 réplicas llamado `web-ha` con `podAntiAffinity` obligatoria basada en la etiqueta `app=web-ha` y `topologyKey: kubernetes.io/hostname`.",
-                "constraints": "En un clúster multinodo, cada réplica debe programarse en un host diferente.",
+                "objective": "Configurar anti-afinidad para obligar a dispersar réplicas entre los nodos del clúster.",
+                "statement": "Despliegue un Deployment de 2 réplicas llamado `web-ha` con `podAntiAffinity` obligatoria por `hostname` y una toleration para el control-plane, dispersando una réplica en el worker y otra en el master.",
+                "constraints": "Ambas réplicas deben alcanzar el estado Running en hosts diferentes.",
                 "solution": {
                     "steps": [
-                        {"title": "Manifiesto con podAntiAffinity", "code": """cat << 'INNER_EOF' | kubectl apply -f -
+                        {"title": "Manifiesto con podAntiAffinity y toleration", "code": """cat << 'INNER_EOF' | kubectl apply -f -
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -417,13 +417,17 @@ spec:
                 values:
                 - web-ha
             topologyKey: "kubernetes.io/hostname"
+      tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
       containers:
       - name: nginx
         image: nginx:alpine
-INNER_EOF""", "desc": "Dispersa las réplicas en nodos distintos."},
-                        {"title": "Verificación de dispersión por nodo", "code": "kubectl get pods -n modulo-scheduling -l app=web-ha -o wide", "desc": "Muestra los nombres de nodos diferentes para cada pod."}
+INNER_EOF""", "desc": "Dispersa las réplicas: una en el worker y otra en el master."},
+                        {"title": "Verificación de dispersión por nodo", "code": "kubectl get pods -n modulo-scheduling -l app=web-ha -o wide", "desc": "Muestra un pod en el nodo worker y otro en el master."}
                     ],
-                    "gotcha": "Si tiene 3 réplicas con anti-afinidad obligatoria por hostname y su clúster solo cuenta con 2 nodos workers, la tercera réplica se quedará indefinidamente en estado `Pending`."
+                    "gotcha": "En un clúster de 2 nodos (1 master + 1 worker), la toleration para el taint del control plane permite dispersar una réplica en el worker y otra en el master. Si se omitiera la toleration, la 2ª réplica quedaría permanentemente en `Pending` al no existir un segundo worker disponible."
                 }
             },
             {
@@ -434,7 +438,7 @@ INNER_EOF""", "desc": "Dispersa las réplicas en nodos distintos."},
                 "constraints": "Ambos pods deben terminar programados en el mismo host.",
                 "solution": {
                     "steps": [
-                        {"title": "Despliegue del pod de caché", "code": "kubectl run cache-redis --image=redis:alpine -n modulo-scheduling -l role=cache", "desc": "Crea el pod de referencia."},
+                        {"title": "Despliegue del pod de caché", "code": "kubectl run cache-redis --image=redis:alpine -n modulo-scheduling -l \\\n  role=cache", "desc": "Crea el pod de referencia."},
                         {"title": "Despliegue del pod dependiente", "code": """cat << 'INNER_EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Pod
@@ -456,7 +460,7 @@ spec:
   - name: web
     image: nginx:alpine
 INNER_EOF""", "desc": "Fuerza la co-ubicación con el pod de caché."},
-                        {"title": "Comprobación de co-localización", "code": "kubectl get pods -n modulo-scheduling -l 'role in (cache),app notin (web-ha)' -o wide", "desc": "Verifica que ambos pods comparten el mismo NODE."}
+                        {"title": "Comprobación de co-localización", "code": "kubectl get pods -n modulo-scheduling -l 'role in (cache),app notin \\\n(web-ha)' -o wide", "desc": "Verifica que ambos pods comparten el mismo NODE."}
                     ],
                     "gotcha": "La afinidad inter-pod penaliza el rendimiento del Scheduler en clústeres grandes con más de cientos de nodos debido a la complejidad de evaluar matrices cruzadas."
                 }
@@ -477,7 +481,7 @@ INNER_EOF""", "desc": "Fuerza la co-ubicación con el pod de caché."},
                 "constraints": "Compruebe que el taint queda registrado en el nodo.",
                 "solution": {
                     "steps": [
-                        {"title": "Aplicación del Taint", "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') && kubectl taint nodes $NODE_NAME dedicado=seguridad:NoSchedule --overwrite", "desc": "Aplica la marca de repulsión."},
+                        {"title": "Aplicación del Taint", "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}') && \\\n  kubectl taint nodes $NODE_NAME dedicado=seguridad:NoSchedule --overwrite", "desc": "Aplica la marca de repulsión sobre el nodo worker."},
                         {"title": "Inspección de taints del nodo", "code": "kubectl get node $NODE_NAME -o jsonpath='{.spec.taints}'", "desc": "Muestra key: dedicado, value: seguridad, effect: NoSchedule."}
                     ],
                     "gotcha": "`NoSchedule` no desaloja los pods que ya estaban corriendo en el nodo; únicamente impide que nuevos pods sin toleration sean asignados a partir de ese momento."
@@ -508,7 +512,7 @@ spec:
     image: nginx:alpine
 INNER_EOF""", "desc": "Permite al pod cruzar la barrera del Taint."},
                         {"title": "Comprobación de ejecución", "code": "kubectl get pod pod-tolerante -n modulo-scheduling", "desc": "Muestra estado Running en el nodo taintado."},
-                        {"title": "Eliminación del Taint del nodo", "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') && kubectl taint nodes $NODE_NAME dedicado:NoSchedule-", "desc": "Restaura el nodo eliminando el taint."}
+                        {"title": "Eliminación del Taint del nodo", "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}') && \\\n  kubectl taint nodes $NODE_NAME dedicado:NoSchedule-", "desc": "Restaura el nodo worker eliminando el taint."}
                     ],
                     "gotcha": "Una `toleration` no garantiza que el pod vaya exclusivamente a ese nodo; solo le autoriza a entrar. Si desea exclusividad estricta, combine Taints con NodeAffinity."
                 }
@@ -525,12 +529,12 @@ INNER_EOF""", "desc": "Permite al pod cruzar la barrera del Taint."},
                 "id": "ex-058-1", "number": "58.1",
                 "title": "Inhabilitación de programación de un Nodo mediante Cordon",
                 "objective": "Marcar un nodo como no programable antes de realizar labores de mantenimiento.",
-                "statement": "Ponga el primer nodo del clúster en modo `cordon` y compruebe que su estado pasa a reflejar `SchedulingDisabled`.",
+                "statement": "Ponga el nodo worker del clúster en modo `cordon` y compruebe que su estado pasa a reflejar `SchedulingDisabled`.",
                 "constraints": "No debe expulsar los pods activos existentes en el nodo.",
                 "solution": {
                     "steps": [
-                        {"title": "Ejecución de cordon", "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') && kubectl cordon $NODE_NAME", "desc": "Marca el nodo como acordonado."},
-                        {"title": "Comprobación de estado", "code": "kubectl get nodes", "desc": "El nodo muestra 'Ready,SchedulingDisabled'."}
+                        {"title": "Ejecución de cordon", "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}') && \\\n  kubectl cordon $NODE_NAME", "desc": "Marca el nodo worker como acordonado."},
+                        {"title": "Comprobación de estado", "code": "kubectl get nodes", "desc": "El nodo worker muestra 'Ready,SchedulingDisabled'."}
                     ],
                     "gotcha": "`kubectl cordon` es el paso previo seguro indispensable antes de reiniciar o actualizar el sistema operativo de un nodo físico o VM."
                 }
@@ -543,9 +547,9 @@ INNER_EOF""", "desc": "Permite al pod cruzar la barrera del Taint."},
                 "constraints": "El nodo debe regresar al estado `Ready` normal.",
                 "solution": {
                     "steps": [
-                        {"title": "Ejecución de uncordon", "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}') && kubectl uncordon $NODE_NAME", "desc": "Rehabilita la entrada de nuevos pods al nodo."},
+                        {"title": "Ejecución de uncordon", "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}') && \\\n  kubectl uncordon $NODE_NAME", "desc": "Rehabilita la entrada de nuevos pods al nodo worker."},
                         {"title": "Verificación de estado Ready", "code": "kubectl get nodes", "desc": "Confirma que desaparece 'SchedulingDisabled'."},
-                        {"title": "Limpieza del namespace", "code": "kubectl delete all --all -n modulo-scheduling && kubectl delete quota,limitrange --all -n modulo-scheduling", "desc": "Limpia todos los recursos de prueba."}
+                        {"title": "Limpieza del namespace", "code": "kubectl delete all --all -n modulo-scheduling && \\\n  kubectl delete quota,limitrange --all -n modulo-scheduling", "desc": "Limpia todos los recursos de prueba."}
                     ],
                     "gotcha": "Al hacer `uncordon`, los pods previamente desalojados no regresan automáticamente al nodo; solo los nuevos pods que se creen competirán por el nodo liberado."
                 }

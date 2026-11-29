@@ -21,8 +21,8 @@ def build_m02(slides):
                 "constraints": "Utilice la línea de comandos de forma declarativa o imperativa.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-workloads --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace de forma idempotente."},
-                        {"title": "Etiquetado", "code": "kubectl label namespace modulo-workloads tier=apps fase=laboratorio --overwrite", "desc": "Asigna las etiquetas correspondientes."}
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-workloads --dry-run=client -o yaml | \\\n  kubectl apply -f -", "desc": "Crea el namespace de forma idempotente."},
+                        {"title": "Etiquetado", "code": "kubectl label namespace modulo-workloads tier=apps fase=laboratorio \\\n  --overwrite", "desc": "Asigna las etiquetas correspondientes."}
                     ],
                     "gotcha": "Usar `--dry-run=client -o yaml | kubectl apply -f -` permite ejecutar scripts de automatización sin que fallen si el namespace ya existía."
                 }
@@ -70,7 +70,9 @@ spec:
   containers:
   - name: log-writer
     image: busybox:1.36
-    command: ['sh', '-c', 'while true; do echo "Log entry: $(date)" >> /var/log/app.log; sleep 2; done']
+    command: ["sh", "-c"]
+    args:
+    - "while true; do date >> /var/log/app.log; sleep 2; done"
     volumeMounts:
     - name: shared-data
       mountPath: /var/log
@@ -115,7 +117,7 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                 "constraints": "Formatee la salida en columnas legibles: CONDICION, ESTADO y RAZÓN.",
                 "solution": {
                     "steps": [
-                        {"title": "Extracción de condiciones", "code": "kubectl get pod pod-sidecar -n modulo-workloads -o jsonpath='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}{\"\\n\"}{end}'", "desc": "Muestra PodScheduled, Initialized, ContainersReady, Ready en True."},
+                        {"title": "Extracción de condiciones", "code": "JP='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}'\nJP+='{\"\\n\"}{end}'\nkubectl get pod pod-sidecar -n modulo-workloads -o jsonpath=\"$JP\"", "desc": "Muestra PodScheduled, Initialized, ContainersReady, Ready en True."},
                         {"title": "Comprobación de fase global", "code": "kubectl get pod pod-sidecar -n modulo-workloads -o jsonpath='{.status.phase}'", "desc": "Debe devolver 'Running'."}
                     ],
                     "gotcha": "Un Pod puede estar en fase 'Running' pero tener 'Ready: False' si alguno de sus contenedores ha fallado su readinessProbe."
@@ -129,9 +131,9 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                 "constraints": "Diagnostique con `kubectl describe pod` la causa del error en los eventos.",
                 "solution": {
                     "steps": [
-                        {"title": "Despliegue de imagen inválida", "code": "kubectl run broken-image --image=nginx:super-invalid-tag-999 -n modulo-workloads --restart=Never", "desc": "Envía la solicitud con tag erróneo."},
+                        {"title": "Despliegue de imagen inválida", "code": "kubectl run broken-image --image=nginx:super-invalid-tag-999 -n \\\nmodulo-workloads --restart=Never", "desc": "Envía la solicitud con tag erróneo."},
                         {"title": "Comprobación de estado erróneo", "code": "sleep 4 && kubectl get pod broken-image -n modulo-workloads", "desc": "Muestra STATUS ErrImagePull o ImagePullBackOff."},
-                        {"title": "Inspección de la causa raíz", "code": "kubectl describe pod broken-image -n modulo-workloads | grep -A 2 'Failed to pull image'", "desc": "Muestra el código 404 del registry de contenedores."},
+                        {"title": "Inspección de la causa raíz", "code": "kubectl describe pod broken-image -n modulo-workloads | \\\n  grep -A 2 'Failed to pull image'", "desc": "Muestra el código 404 del registry de contenedores."},
                         {"title": "Limpieza", "code": "kubectl delete pod broken-image -n modulo-workloads --now", "desc": "Elimina el pod fallido."}
                     ],
                     "gotcha": "`ImagePullBackOff` significa que kubelet intentó descargar la imagen varias veces aplicando un backoff exponencial (10s, 20s, 40s...) hasta un máximo de 5 minutos."
@@ -153,7 +155,7 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                 "constraints": "Etiquete los pods con `app=web` y `tier=frontend`.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación imperativa del Deployment", "code": "kubectl create deployment web-deploy --image=nginx:1.24-alpine --replicas=3 -n modulo-workloads", "desc": "Crea el objeto Deployment."},
+                        {"title": "Creación imperativa del Deployment", "code": "kubectl create deployment web-deploy --image=nginx:1.24-alpine \\\n--replicas=3 -n modulo-workloads", "desc": "Crea el objeto Deployment."},
                         {"title": "Verificación del ReplicaSet asociado", "code": "kubectl get rs -n modulo-workloads -l app=web-deploy", "desc": "Muestra el ReplicaSet con el nombre web-deploy-<pod-template-hash>."},
                         {"title": "Comprobación de réplicas", "code": "kubectl get pods -n modulo-workloads -l app=web-deploy", "desc": "Confirma que los 3 pods están en Running."}
                     ],
@@ -191,8 +193,8 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                 "constraints": "Verifique los parámetros aplicados con `kubectl get deployment -o yaml`.",
                 "solution": {
                     "steps": [
-                        {"title": "Parcheo de la estrategia de actualización", "code": """kubectl patch deployment web-deploy -n modulo-workloads -p '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'""", "desc": "Garantiza que siempre haya al menos el 100% de réplicas disponibles durante el rollout."},
-                        {"title": "Inspección de la estrategia", "code": "kubectl get deployment web-deploy -n modulo-workloads -o jsonpath='{.spec.strategy.rollingUpdate}'", "desc": "Confirma maxSurge=1 y maxUnavailable=0."}
+                        {"title": "Parcheo de la estrategia de actualización", "code": """PATCH='{"spec":{"strategy":{"type":"RollingUpdate",'\nPATCH+='"rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'\nkubectl patch deployment web-deploy -n modulo-workloads \\\n  -p "$PATCH" """, "desc": "Garantiza que siempre haya al menos el 100% de réplicas disponibles durante el rollout."},
+                        {"title": "Inspección de la estrategia", "code": "JP='{.spec.strategy.rollingUpdate}'\nkubectl get deployment web-deploy -n modulo-workloads -o jsonpath=\"$JP\"", "desc": "Confirma maxSurge=1 y maxUnavailable=0."}
                     ],
                     "gotcha": "Si fija `maxUnavailable: 0`, el clúster debe contar con capacidad de cómputo libre suficiente en los nodos para alojar los pods 'surge' temporales."
                 }
@@ -205,7 +207,7 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                 "constraints": "Compruebe la existencia de dos ReplicaSets durante la transición.",
                 "solution": {
                     "steps": [
-                        {"title": "Actualización de imagen", "code": "kubectl set image deployment/web-deploy nginx=nginx:1.25-alpine -n modulo-workloads", "desc": "Dispara el proceso de actualización continua."},
+                        {"title": "Actualización de imagen", "code": "kubectl set image deployment/web-deploy nginx=nginx:1.25-alpine -n \\\n  modulo-workloads", "desc": "Dispara el proceso de actualización continua."},
                         {"title": "Seguimiento en vivo", "code": "kubectl rollout status deployment/web-deploy -n modulo-workloads --timeout=60s", "desc": "Imprime 'deployment \"web-deploy\" successfully rolled out'."},
                         {"title": "Verificación de ReplicaSets", "code": "kubectl get rs -n modulo-workloads -l app=web-deploy", "desc": "El ReplicaSet antiguo queda con 0 réplicas y el nuevo con 2 réplicas."}
                     ],
@@ -244,7 +246,7 @@ INNER_EOF""", "desc": "Aplica el manifiesto con los dos contenedores compartiend
                     "steps": [
                         {"title": "Ejecución del rollback", "code": "kubectl rollout undo deployment/web-deploy -n modulo-workloads", "desc": "Inicia la reversión a la versión previa."},
                         {"title": "Espera a la finalización", "code": "kubectl rollout status deployment/web-deploy -n modulo-workloads", "desc": "Espera a que el rollback complete el reemplazo de pods."},
-                        {"title": "Comprobación de la imagen activa", "code": "kubectl get deployment web-deploy -n modulo-workloads -o jsonpath='{.spec.template.spec.containers[0].image}'", "desc": "Debe devolver 'nginx:1.24-alpine'."}
+                        {"title": "Comprobación de la imagen activa", "code": "JP='{.spec.template.spec.containers[0].image}'\nkubectl get deployment web-deploy -n modulo-workloads -o jsonpath=\"$JP\"", "desc": "Debe devolver 'nginx:1.24-alpine'."}
                     ],
                     "gotcha": "Un rollback crea una nueva revisión en el historial (ej. revisión 3), no elimina revisiones del historial."
                 }
@@ -337,8 +339,8 @@ INNER_EOF""", "desc": "Crea el StatefulSet."},
                 "constraints": "El comando debe devolver la IP privada exacta del pod stateful-app-0.",
                 "solution": {
                     "steps": [
-                        {"title": "Resolución DNS de réplica individual", "code": "kubectl run dns-test --rm -it -n modulo-workloads --image=busybox:1.36 --restart=Never -- nslookup stateful-app-0.srv-headless", "desc": "Resuelve la IP del primer pod ordinal."},
-                        {"title": "Comparación con la IP del pod", "code": "kubectl get pod stateful-app-0 -n modulo-workloads -o jsonpath='{.status.podIP}'", "desc": "Confirma que la IP resuelta coincide con la del pod."}
+                        {"title": "Resolución DNS de réplica individual", "code": "kubectl run dns-test --rm -it -n modulo-workloads --image=busybox:1.36 \\\n--restart=Never -- nslookup stateful-app-0.srv-headless", "desc": "Resuelve la IP del primer pod ordinal."},
+                        {"title": "Comparación con la IP del pod", "code": "JP='{.status.podIP}'\nkubectl get pod stateful-app-0 -n modulo-workloads -o jsonpath=\"$JP\"", "desc": "Confirma que la IP resuelta coincide con la del pod."}
                     ],
                     "gotcha": "Esta identidad de red fija permite a motores de bases de datos distribuidas (como Cassandra, Zookeeper o RabbitMQ) mantener quórum entre reinicios."
                 }
@@ -407,7 +409,7 @@ INNER_EOF""", "desc": "Despliega el DaemonSet."},
                 "constraints": "Utilice `kubectl get ds` con salida personalizada.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta de contadores de DaemonSet", "code": "kubectl get ds node-monitor -n modulo-workloads -o custom-columns=NAME:.metadata.name,DESIRED:.status.desiredNumberScheduled,CURRENT:.status.currentNumberScheduled,READY:.status.numberReady", "desc": "Verifica sincronización de contadores."},
+                        {"title": "Consulta de contadores de DaemonSet", "code": "COLS='NAME:.metadata.name,DESIRED:.status.desiredNumberScheduled'\nCOLS+=',CURRENT:.status.currentNumberScheduled,READY:.status.numberReady'\nkubectl get ds node-monitor -n modulo-workloads -o custom-columns=\"$COLS\"", "desc": "Verifica sincronización de contadores."},
                         {"title": "Limpieza", "code": "kubectl delete ds node-monitor -n modulo-workloads", "desc": "Elimina el DaemonSet y sus pods asociados."}
                     ],
                     "gotcha": "En Kubernetes moderno es el `default-scheduler` quien programa los pods del DaemonSet respetando afinidades y taints, en lugar del antiguo daemonset-controller."
@@ -445,7 +447,7 @@ spec:
         image: perl:5.34-slim
         command: ["perl", "-Mbignum=bpi", "-wle", "print bpi(50)"]
 INNER_EOF""", "desc": "Lanza el cálculo de Pi."},
-                        {"title": "Comprobación de finalización", "code": "kubectl wait --for=condition=complete job/job-calc-pi -n modulo-workloads --timeout=60s", "desc": "Espera a que el Job pase a estado Complete."},
+                        {"title": "Comprobación de finalización", "code": "kubectl wait --for=condition=complete job/job-calc-pi -n \\\nmodulo-workloads --timeout=60s", "desc": "Espera a que el Job pase a estado Complete."},
                         {"title": "Lectura del resultado", "code": "kubectl logs -l job-name=job-calc-pi -n modulo-workloads", "desc": "Muestra el número Pi impreso en la salida estándar."}
                     ],
                     "gotcha": "Los pods creados por un Job finalizado no se eliminan automáticamente para permitir auditar sus logs y códigos de salida."
@@ -459,8 +461,8 @@ INNER_EOF""", "desc": "Lanza el cálculo de Pi."},
                 "constraints": "Fije `successfulJobsHistoryLimit: 2`.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación imperativa del CronJob", "code": """kubectl create cronjob cron-heartbeat --image=busybox:1.36 --schedule="*/1 * * * *" -n modulo-workloads -- sh -c 'echo "Heartbeat OK at $(date)"'""", "desc": "Crea la tarea cron recurrente."},
-                        {"title": "Ajuste del límite de historial", "code": "kubectl patch cronjob cron-heartbeat -n modulo-workloads -p '{\"spec\":{\"successfulJobsHistoryLimit\":2}}'", "desc": "Limita los jobs exitosos retenidos a 2."},
+                        {"title": "Creación imperativa del CronJob", "code": """kubectl create cronjob cron-heartbeat \\\n  --image=busybox:1.36 \\\n  --schedule="*/1 * * * *" \\\n  -n modulo-workloads \\\n  -- sh -c 'echo "Heartbeat OK at $(date)"'""", "desc": "Crea la tarea cron recurrente."},
+                        {"title": "Ajuste del límite de historial", "code": "PATCH='{\"spec\":{\"successfulJobsHistoryLimit\":2}}'\nkubectl patch cronjob cron-heartbeat -n modulo-workloads -p \"$PATCH\"", "desc": "Limita los jobs exitosos retenidos a 2."},
                         {"title": "Inspección del CronJob", "code": "kubectl get cronjob cron-heartbeat -n modulo-workloads", "desc": "Muestra SCHEDULE, SUSPEND, ACTIVE y LAST SCHEDULE."}
                     ],
                     "gotcha": "Si una tarea tarda más en ejecutarse que la frecuencia de su schedule, configure `concurrencyPolicy: Forbid` para evitar que se solapen dos ejecuciones simultáneas."
@@ -496,7 +498,7 @@ spec:
     lifecycle:
       preStop:
         exec:
-          command: ["sh", "-c", "echo 'Cierre ordenado iniciado' > /dev/stderr; sleep 5"]
+          command: ["sh", "-c"]\n          args: ["echo 'Cierre ordenado iniciado' > /dev/stderr; sleep 5"]
 INNER_EOF""", "desc": "Configura el hook de apagado ordenado."},
                         {"title": "Comprobación de pod activo", "code": "kubectl get pod graceful-shutdown -n modulo-workloads", "desc": "Confirma estado Running."}
                     ],
@@ -512,7 +514,7 @@ INNER_EOF""", "desc": "Configura el hook de apagado ordenado."},
                 "solution": {
                     "steps": [
                         {"title": "Eliminación cronometrada", "code": "time kubectl delete pod graceful-shutdown -n modulo-workloads", "desc": "Muestra que el comando tarda ~6 segundos (5s de hook + SIGTERM)."},
-                        {"title": "Confirmación de eliminación", "code": "kubectl get pod graceful-shutdown -n modulo-workloads 2>&1 || echo 'Pod eliminado limpiamente'", "desc": "Verifica que el pod ya no existe en etcd."}
+                        {"title": "Confirmación de eliminación", "code": "kubectl get pod graceful-shutdown -n modulo-workloads 2>&1 || \\\n  echo 'Pod eliminado limpiamente'", "desc": "Verifica que el pod ya no existe en etcd."}
                     ],
                     "gotcha": "Forzar la eliminación de un pod con `--force --grace-period=0` elimina inmediatamente el objeto de etcd, pero el contenedor puede seguir corriendo temporalmente en el nodo worker."
                 }

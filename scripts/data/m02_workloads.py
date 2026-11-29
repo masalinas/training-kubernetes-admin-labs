@@ -27,12 +27,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-workloads --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-workloads --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace de forma idempotente.",
                         },
                         {
                             "title": "Etiquetado",
-                            "code": "kubectl label namespace modulo-workloads tier=apps fase=laboratorio --overwrite",
+                            "code": "kubectl label namespace modulo-workloads tier=apps fase=laboratorio \\\n  --overwrite",
                             "desc": "Asigna las etiquetas correspondientes.",
                         },
                     ],
@@ -81,7 +81,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del manifiesto multi-contenedor",
-                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: pod-sidecar\n  namespace: modulo-workloads\nspec:\n  volumes:\n  - name: shared-data\n    emptyDir: {}\n  containers:\n  - name: log-writer\n    image: busybox:1.36\n    command: ['sh', '-c', 'while true; do echo \"Log entry: $(date)\" >> /var/log/app.log; sleep 2; done']\n    volumeMounts:\n    - name: shared-data\n      mountPath: /var/log\n  - name: web-reader\n    image: nginx:alpine\n    volumeMounts:\n    - name: shared-data\n      mountPath: /usr/share/nginx/html\nINNER_EOF",
+                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: pod-sidecar\n  namespace: modulo-workloads\nspec:\n  volumes:\n  - name: shared-data\n    emptyDir: {}\n  containers:\n  - name: log-writer\n    image: busybox:1.36\n    command: [\"sh\", \"-c\"]\n    args:\n    - \"while true; do date >> /var/log/app.log; sleep 2; done\"\n    volumeMounts:\n    - name: shared-data\n      mountPath: /var/log\n  - name: web-reader\n    image: nginx:alpine\n    volumeMounts:\n    - name: shared-data\n      mountPath: /usr/share/nginx/html\nINNER_EOF",
                             "desc": "Aplica el manifiesto con los dos contenedores compartiendo el volumen.",
                         },
                         {
@@ -135,12 +135,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Extracción de condiciones",
-                            "code": "kubectl get pod pod-sidecar -n modulo-workloads -o jsonpath='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}{\"\\n\"}{end}'",
+                            "code": "JP='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}'\nJP+='{\"\\n\"}{end}'\nkubectl get pod pod-sidecar -n modulo-workloads -o jsonpath=\"$JP\"",
                             "desc": "Muestra PodScheduled, Initialized, ContainersReady, Ready en True.",
                         },
                         {
                             "title": "Comprobación de fase global",
-                            "code": "kubectl get pod pod-sidecar -n modulo-workloads -o jsonpath='{.status.phase}'",
+                            "code": "kubectl get pod pod-sidecar -n modulo-workloads -o \\\n  jsonpath='{.status.phase}'",
                             "desc": "Debe devolver 'Running'.",
                         },
                     ],
@@ -158,7 +158,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Despliegue de imagen inválida",
-                            "code": "kubectl run broken-image --image=nginx:super-invalid-tag-999 -n modulo-workloads --restart=Never",
+                            "code": "kubectl run broken-image --image=nginx:super-invalid-tag-999 -n \\\nmodulo-workloads --restart=Never",
                             "desc": "Envía la solicitud con tag erróneo.",
                         },
                         {
@@ -168,7 +168,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección de la causa raíz",
-                            "code": "kubectl describe pod broken-image -n modulo-workloads | grep -A 2 'Failed to pull image'",
+                            "code": "kubectl describe pod broken-image -n modulo-workloads | \\\n  grep -A 2 'Failed to pull image'",
                             "desc": "Muestra el código 404 del registry de contenedores.",
                         },
                         {
@@ -199,7 +199,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación imperativa del Deployment",
-                            "code": "kubectl create deployment web-deploy --image=nginx:1.24-alpine --replicas=3 -n modulo-workloads",
+                            "code": "kubectl create deployment web-deploy --image=nginx:1.24-alpine \\\n--replicas=3 -n modulo-workloads",
                             "desc": "Crea el objeto Deployment.",
                         },
                         {
@@ -263,12 +263,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Parcheo de la estrategia de actualización",
-                            "code": "kubectl patch deployment web-deploy -n modulo-workloads -p '{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'",
+                            "code": "PATCH='{\"spec\":{\"strategy\":{\"type\":\"RollingUpdate\",'\nPATCH+='\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0}}}}'\nkubectl patch deployment web-deploy -n modulo-workloads \\\n  -p \"$PATCH\"",
                             "desc": "Garantiza que siempre haya al menos el 100% de réplicas disponibles durante el rollout.",
                         },
                         {
                             "title": "Inspección de la estrategia",
-                            "code": "kubectl get deployment web-deploy -n modulo-workloads -o jsonpath='{.spec.strategy.rollingUpdate}'",
+                            "code": "JP='{.spec.strategy.rollingUpdate}'\nkubectl get deployment web-deploy -n modulo-workloads -o jsonpath=\"$JP\"",
                             "desc": "Confirma maxSurge=1 y maxUnavailable=0.",
                         },
                     ],
@@ -286,12 +286,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Actualización de imagen",
-                            "code": "kubectl set image deployment/web-deploy nginx=nginx:1.25-alpine -n modulo-workloads",
+                            "code": "kubectl set image deployment/web-deploy nginx=nginx:1.25-alpine -n \\\n  modulo-workloads",
                             "desc": "Dispara el proceso de actualización continua.",
                         },
                         {
                             "title": "Seguimiento en vivo",
-                            "code": "kubectl rollout status deployment/web-deploy -n modulo-workloads --timeout=60s",
+                            "code": "kubectl rollout status deployment/web-deploy -n \\\nmodulo-workloads --timeout=60s",
                             "desc": "Imprime 'deployment \"web-deploy\" successfully rolled out'.",
                         },
                         {
@@ -327,7 +327,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Detalle de una revisión concreta",
-                            "code": "kubectl rollout history deployment/web-deploy --revision=1 -n modulo-workloads",
+                            "code": "kubectl rollout history deployment/web-deploy --revision=1 \\\n-n modulo-workloads",
                             "desc": "Muestra la plantilla de pod y la imagen que tenía la revisión 1 (nginx:1.24-alpine).",
                         },
                     ],
@@ -355,7 +355,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de la imagen activa",
-                            "code": "kubectl get deployment web-deploy -n modulo-workloads -o jsonpath='{.spec.template.spec.containers[0].image}'",
+                            "code": "JP='{.spec.template.spec.containers[0].image}'\nkubectl get deployment web-deploy -n modulo-workloads -o jsonpath=\"$JP\"",
                             "desc": "Debe devolver 'nginx:1.24-alpine'.",
                         },
                     ],
@@ -435,12 +435,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Resolución DNS de réplica individual",
-                            "code": "kubectl run dns-test --rm -it -n modulo-workloads --image=busybox:1.36 --restart=Never -- nslookup stateful-app-0.srv-headless",
+                            "code": "kubectl run dns-test --rm -it -n modulo-workloads --image=busybox:1.36 \\\n--restart=Never -- nslookup stateful-app-0.srv-headless",
                             "desc": "Resuelve la IP del primer pod ordinal.",
                         },
                         {
                             "title": "Comparación con la IP del pod",
-                            "code": "kubectl get pod stateful-app-0 -n modulo-workloads -o jsonpath='{.status.podIP}'",
+                            "code": "JP='{.status.podIP}'\nkubectl get pod stateful-app-0 -n modulo-workloads -o jsonpath=\"$JP\"",
                             "desc": "Confirma que la IP resuelta coincide con la del pod.",
                         },
                     ],
@@ -517,7 +517,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de contadores de DaemonSet",
-                            "code": "kubectl get ds node-monitor -n modulo-workloads -o custom-columns=NAME:.metadata.name,DESIRED:.status.desiredNumberScheduled,CURRENT:.status.currentNumberScheduled,READY:.status.numberReady",
+                            "code": "COLS='NAME:.metadata.name,DESIRED:.status.desiredNumberScheduled'\nCOLS+=',CURRENT:.status.currentNumberScheduled,READY:.status.numberReady'\nkubectl get ds node-monitor -n modulo-workloads -o custom-columns=\"$COLS\"",
                             "desc": "Verifica sincronización de contadores.",
                         },
                         {
@@ -553,7 +553,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de finalización",
-                            "code": "kubectl wait --for=condition=complete job/job-calc-pi -n modulo-workloads --timeout=60s",
+                            "code": "kubectl wait --for=condition=complete job/job-calc-pi -n \\\nmodulo-workloads --timeout=60s",
                             "desc": "Espera a que el Job pase a estado Complete.",
                         },
                         {
@@ -576,12 +576,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación imperativa del CronJob",
-                            "code": "kubectl create cronjob cron-heartbeat --image=busybox:1.36 --schedule=\"*/1 * * * *\" -n modulo-workloads -- sh -c 'echo \"Heartbeat OK at $(date)\"'",
+                            "code": "kubectl create cronjob cron-heartbeat \\\n  --image=busybox:1.36 \\\n  --schedule=\"*/1 * * * *\" \\\n  -n modulo-workloads \\\n  -- sh -c 'echo \"Heartbeat OK at $(date)\"'",
                             "desc": "Crea la tarea cron recurrente.",
                         },
                         {
                             "title": "Ajuste del límite de historial",
-                            "code": "kubectl patch cronjob cron-heartbeat -n modulo-workloads -p '{\"spec\":{\"successfulJobsHistoryLimit\":2}}'",
+                            "code": "PATCH='{\"spec\":{\"successfulJobsHistoryLimit\":2}}'\nkubectl patch cronjob cron-heartbeat -n modulo-workloads -p \"$PATCH\"",
                             "desc": "Limita los jobs exitosos retenidos a 2.",
                         },
                         {
@@ -612,7 +612,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Manifiesto con preStop hook",
-                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: graceful-shutdown\n  namespace: modulo-workloads\nspec:\n  terminationGracePeriodSeconds: 30\n  containers:\n  - name: web\n    image: nginx:alpine\n    lifecycle:\n      preStop:\n        exec:\n          command: [\"sh\", \"-c\", \"echo 'Cierre ordenado iniciado' > /dev/stderr; sleep 5\"]\nINNER_EOF",
+                            "code": "cat << 'INNER_EOF' | kubectl apply -f -\napiVersion: v1\nkind: Pod\nmetadata:\n  name: graceful-shutdown\n  namespace: modulo-workloads\nspec:\n  terminationGracePeriodSeconds: 30\n  containers:\n  - name: web\n    image: nginx:alpine\n    lifecycle:\n      preStop:\n        exec:\n          command: [\"sh\", \"-c\"]\n          args: [\"echo 'Cierre ordenado iniciado' > /dev/stderr; sleep 5\"]\nINNER_EOF",
                             "desc": "Configura el hook de apagado ordenado.",
                         },
                         {
@@ -640,7 +640,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Confirmación de eliminación",
-                            "code": "kubectl get pod graceful-shutdown -n modulo-workloads 2>&1 || echo 'Pod eliminado limpiamente'",
+                            "code": "kubectl get pod graceful-shutdown -n modulo-workloads 2>&1 || \\\n  echo 'Pod eliminado limpiamente'",
                             "desc": "Verifica que el pod ya no existe en etcd.",
                         },
                     ],

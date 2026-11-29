@@ -32,7 +32,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado con jsonpath",
-                            "code": "JP='{range .items[*]}{.metadata.name}{\"\\t\"}'\nJP+='{.status.nodeInfo.containerRuntimeVersion}{\"\\t\"}{.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
+                            "code": "JP='{range .items[*]}{.metadata.name}{\"\\t\"}'\nJP+='{.status.nodeInfo.containerRuntimeVersion}{\"\\t\"}'\nJP+='{.status.nodeInfo.kubeletVersion}{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
                             "desc": "Extrae de forma limpia las versiones del runtime y kubelet.",
                         },
                     ],
@@ -50,7 +50,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Inspección de condiciones de nodo estructurada",
-                            "code": "JP='{range .items[*]}{\"=== NODO: \"}{.metadata.name}{\" ===\\n\"}'\nJP+='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}{\"\\t\"}{.reason}{\"\\n\"}{end}'\nJP+='{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
+                            "code": "JP='{range .items[*]}{\"=== NODO: \"}{.metadata.name}{\" ===\\n\"}'\nJP+='{range .status.conditions[*]}{.type}{\"\\t\"}{.status}'\nJP+='{\"\\t\"}{.reason}{\"\\n\"}{end}'\nJP+='{\"\\n\"}{end}'\nkubectl get nodes -o jsonpath=\"$JP\"",
                             "desc": "Construye la plantilla en la variable JP en líneas compactas para evitar desbordamientos de página y muestra cada nodo con sus condiciones, estado y motivo.",
                         },
                         {
@@ -86,7 +86,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Verificación de manifiestos estáticos",
-                            "code": "ls -l /etc/kubernetes/manifests/ 2>/dev/null || echo 'Revisar nodo master/control-plane'",
+                            "code": "ls -l /etc/kubernetes/manifests/ 2>/dev/null || \\\n  echo 'Revisar nodo master/control-plane'",
                             "desc": "En clústeres Kubeadm, los pods estáticos se definen en ficheros YAML en dicho directorio.",
                         },
                     ],
@@ -109,11 +109,11 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado del taint de control plane",
-                            "code": "JP='{.items[*].spec.taints[?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'\nkubectl get nodes -o jsonpath=\"$JP\"",
-                            "desc": "Debe devolver 'NoSchedule' en un clúster multinodo estándar.",
+                            "code": "JP='{.items[*].spec.taints['\nJP+='?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'\nkubectl get nodes -o jsonpath=\"$JP\"",
+                            "desc": "Devuelve 'NoSchedule' en el nodo master; el worker permanece sin taints.",
                         },
                     ],
-                    "gotcha": "En clústeres mononodo de desarrollo (como Minikube), este taint se elimina para permitir ejecutar workloads de usuario en el único nodo.",
+                    "gotcha": "En un clúster de dos nodos desplegado con kubeadm, el nodo master/control-plane mantiene el taint `node-role.kubernetes.io/control-plane:NoSchedule` para evitar que cargas comunes compitan por recursos con los componentes críticos del plano de control.",
                 }
             },
         ]
@@ -140,7 +140,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Filtrado de emisores",
-                            "code": "COLS='TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message'\nkubectl get events -n kube-system -o custom-columns=\"$COLS\" | tail -n 10",
+                            "code": "COLS='TIMESTAMP:.metadata.creationTimestamp,'\nCOLS+='SOURCE:.source.component,MESSAGE:.message'\nkubectl get events -n kube-system -o custom-columns=\"$COLS\" | tail -n 10",
                             "desc": "Muestra el componente que originó el evento.",
                         },
                     ],
@@ -163,7 +163,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Detalle del Lease",
-                            "code": "kubectl get lease -n kube-node-lease -o yaml | grep -E 'renewTime|leaseDurationSeconds'",
+                            "code": "kubectl get lease -n kube-node-lease -o yaml | \\\n  grep -E 'renewTime|leaseDurationSeconds'",
                             "desc": "Muestra que el leaseDurationSeconds es habitualmente 40s y se renueva cada 10s.",
                         },
                     ],
@@ -189,12 +189,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de argumentos del contenedor etcd",
-                            "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].command}'",
+                            "code": "JP='{.items[0].spec.containers[0].command}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"",
                             "desc": "Muestra todos los flags de ejecución de etcd.",
                         },
                         {
                             "title": "Extracción de rutas clave",
-                            "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}' | grep -E 'data-dir|cert-file|key-file'",
+                            "code": "JP='{range .items[0].spec.containers[0].command[*]}{@}{\"\\n\"}{end}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\" | \\\n  grep -E 'data-dir|cert-file|key-file'",
                             "desc": "Verifica data-dir=/var/lib/etcd y certificados TLS.",
                         },
                     ],
@@ -212,12 +212,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de la sonda de salud",
-                            "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].livenessProbe}'",
+                            "code": "JP='{.items[0].spec.containers[0].livenessProbe}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"",
                             "desc": "Muestra la consulta HTTPGet al puerto 2381 en /health.",
                         },
                         {
                             "title": "Verificación de métricas en puerto 2381",
-                            "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].ports}'",
+                            "code": "JP='{.items[0].spec.containers[0].ports}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"",
                             "desc": "El puerto 2381 está reservado para métricas y salud sin cifrar internamente.",
                         },
                     ],
@@ -266,12 +266,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta del ConfigMap de Kubelet",
-                            "code": "kubectl get cm -n kube-system -l app.kubernetes.io/part-of=kubeadm -o name | grep kubelet",
+                            "code": "kubectl get cm -n kube-system -o name | grep kubelet",
                             "desc": "Localiza el ConfigMap con la configuración de arranque de Kubelet.",
                         },
                         {
                             "title": "Extracción de configuración",
-                            "code": "kubectl get cm kubelet-config -n kube-system -o yaml | grep -E 'rotateCertificates|cgroupDriver'",
+                            "code": "kubectl get cm kubelet-config -n kube-system -o yaml | \\\n  grep -E 'rotateCertificates|cgroupDriver'",
                             "desc": "Verifica que rotateCertificates es true y cgroupDriver es systemd.",
                         },
                     ],
@@ -291,22 +291,22 @@ SLIDES_DATA = [
                 "number": "10.1",
                 "title": "Trazabilidad de peticiones HTTP con nivel de log v=8",
                 "objective": "Observar el flujo HTTP REST real que envía kubectl al kube-apiserver.",
-                "statement": "Ejecute un comando `kubectl run` en modo simulado (`--dry-run=client`) con nivel de detalle `-v=8` e inspeccione la cabecera HTTP de autorización y el payload JSON transmitido.",
-                "constraints": "No debe crear ningún recurso en el clúster.",
+                "statement": "Ejecute un comando `kubectl run` en modo simulado en servidor (`--dry-run=server`) con nivel de detalle `-v=8` e inspeccione la cabecera HTTP de autorización y el payload JSON transmitido.",
+                "constraints": "No debe persistir ningún recurso en el clúster.",
                 "solution": {
                     "steps": [
                         {
-                            "title": "Ejecución con traza HTTP",
-                            "code": "kubectl run nginx-trace --image=nginx:alpine --dry-run=client -o yaml -v=8",
-                            "desc": "Muestra llamadas GET y POST, cabeceras Authorization: Bearer y respuesta.",
+                            "title": "Ejecución con traza HTTP en servidor",
+                            "code": "kubectl run nginx-trace --image=nginx:alpine \\\n  --dry-run=server -v=8",
+                            "desc": "Envía la petición HTTP POST real al apiserver sin persistirla en etcd, mostrando cabeceras y respuesta.",
                         },
                         {
                             "title": "Filtrado de la petición",
-                            "code": "kubectl run nginx-trace --image=nginx:alpine --dry-run=client -v=8 2>&1 | grep -E 'Request Headers|Body:'",
+                            "code": "kubectl run nginx-trace --image=nginx:alpine \\\n  --dry-run=server -v=8 2>&1 | \\\n  grep -E 'Request Headers|Body:'",
                             "desc": "Aísla el payload JSON que viaja por TLS hacia el apiserver.",
                         },
                     ],
-                    "gotcha": "El nivel `-v=8` imprime tokens Bearer en claro en la terminal; nunca debe compartirse esa salida públicamente en entornos productivos.",
+                    "gotcha": "`--dry-run=server` envía la petición HTTP real al kube-apiserver (autenticación, autorización y admission plugins) sin persistirla en etcd. El nivel `-v=8` expone tokens Bearer en claro en la terminal.",
                 }
             },
             {
@@ -325,7 +325,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Inspección del evento Scheduled",
-                            "code": "kubectl describe pod flow-test | grep -A 2 -E '^Events:'",
+                            "code": "kubectl describe pod flow-test | grep -A 10 -E '^Events:'",
                             "desc": "Muestra 'Successfully assigned default/flow-test to <node>' firmado por default-scheduler.",
                         },
                         {
@@ -355,17 +355,17 @@ SLIDES_DATA = [
                 "solution": {
                     "steps": [
                         {
-                            "title": "Detección del DaemonSet de CNI",
-                            "code": "kubectl get ds -n kube-system | grep -E 'calico|flannel|kindnet|cilium|weave'",
-                            "desc": "Identifica qué agente CNI corre en cada nodo.",
+                            "title": "Detección del DaemonSet de Flannel",
+                            "code": "kubectl get ds -n kube-flannel",
+                            "desc": "Muestra el DaemonSet kube-flannel-ds activo en los dos nodos del clúster.",
                         },
                         {
                             "title": "Inspección de configuración CNI",
-                            "code": "kubectl get configmap -n kube-system -o name | grep -E 'cni|flannel|calico'",
-                            "desc": "Muestra los ConfigMaps con los parámetros de red y máscaras CIDR.",
+                            "code": "kubectl get cm -n kube-flannel",
+                            "desc": "Muestra el ConfigMap kube-flannel-cfg con los parámetros de red y subred.",
                         },
                     ],
-                    "gotcha": "Si no existe ningún archivo de configuración en `/etc/cni/net.d/`, el kubelet se mantendrá en estado `NotReady` con el mensaje 'NetworkPluginNotReady'.",
+                    "gotcha": "Flannel instala su DaemonSet en el namespace dedicado `kube-flannel` y escribe la configuración en `/etc/cni/net.d/10-flannel.conflist` en cada nodo Ubuntu 22.04 del clúster.",
                 }
             },
             {
@@ -384,12 +384,12 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Obtención de IP del receptor",
-                            "code": "TARGET_IP=$(kubectl get pod target-cni -o jsonpath='{.status.podIP}') && echo $TARGET_IP",
+                            "code": "TARGET_IP=$(kubectl get pod target-cni -o jsonpath='{.status.podIP}') && \\\n  echo $TARGET_IP",
                             "desc": "Extrae la IP asignada por el CNI.",
                         },
                         {
                             "title": "Test de conectividad directa",
-                            "code": "kubectl run tester-cni --rm -it --image=curlimages/curl --restart=Never -- curl -s -m 5 http://$TARGET_IP",
+                            "code": "kubectl run tester-cni --rm -it --image=curlimages/curl --restart=Never \\\n-- curl -s -m 5 http://$TARGET_IP",
                             "desc": "Verifica que el pod cliente puede alcanzar al receptor directamente.",
                         },
                         {
@@ -420,7 +420,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Extracción de rangos PodCIDR",
-                            "code": "kubectl get nodes -o custom-columns=NODE:.metadata.name,POD_CIDR:.spec.podCIDR,POD_CIDRS:.spec.podCIDRs",
+                            "code": "COLS='NODE:.metadata.name,POD_CIDR:.spec.podCIDR,POD_CIDRS:.spec.podCIDRs'\nkubectl get nodes -o custom-columns=\"$COLS\"",
                             "desc": "Lista la subred (típicamente /24) entregada a cada nodo.",
                         },
                         {
@@ -443,16 +443,16 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de CRDs de políticas",
-                            "code": "kubectl get crd | grep -E 'networkpolicies|calico|cilium'",
+                            "code": "kubectl get crd | grep -E 'networkpolicies|calico|cilium' || \\\n  echo 'Sin CRDs de políticas avanzadas (esperado con Flannel)'",
                             "desc": "Muestra si hay controladores avanzados de políticas.",
                         },
                         {
-                            "title": "Inspección del DaemonSet de CNI",
-                            "code": "kubectl get pods -n kube-system -o wide | grep -E 'calico-node|cilium|kube-flannel'",
-                            "desc": "Identifica los agentes de filtrado desplegados.",
+                            "title": "Inspección de pods de Flannel",
+                            "code": "kubectl get pods -n kube-flannel -o wide",
+                            "desc": "Muestra los pods de Flannel activos en el nodo master y en el worker.",
                         },
                     ],
-                    "gotcha": "Flannel por sí solo solo proporciona overlay L3 básico sin soporte de NetworkPolicy; en entornos de producción que requieran Zero-Trust se debe optar por Calico o Cilium.",
+                    "gotcha": "Flannel proporciona conectividad overlay VXLAN básica pero no implementa filtrado de `NetworkPolicy`. Las NetworkPolicies creadas se persistirán en etcd pero no aislarán tráfico sin un controlador como Calico o Cilium.",
                 }
             },
         ]
@@ -528,7 +528,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Lectura de kubeadm-config",
-                            "code": "kubectl get cm kubeadm-config -n kube-system -o yaml | grep -E 'podSubnet|kubernetesVersion|dns'",
+                            "code": "kubectl get cm kubeadm-config -n kube-system -o yaml | \\\n  grep -E 'podSubnet|kubernetesVersion|dns'",
                             "desc": "Muestra los parámetros declarativos de la instalación.",
                         },
                         {
@@ -556,7 +556,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Generación de nuevo comando de join",
-                            "code": "sudo kubeadm token create --print-join-command 2>/dev/null || echo 'kubeadm join <ip>:6443 --token <tok> --discovery-token-ca-cert-hash sha256:<hash>'",
+                            "code": "sudo kubeadm token create --print-join-command 2>/dev/null || \\\n  echo 'kubeadm join <control-plane-ip>:6443 --token <token> ...'",
                             "desc": "Imprime el comando listo para pegar en el worker.",
                         },
                     ],
@@ -605,12 +605,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Identificación de cluster y usuario activos",
-                            "code": "CLUSTER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}') && USER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}')",
+                            "code": "CLUSTER=$(kubectl config view --minify -o \\\n    jsonpath='{.contexts[0].context.cluster}') && \\\n  USER=$(kubectl config view --minify -o \\\n      jsonpath='{.contexts[0].context.user}')",
                             "desc": "Obtiene los nombres identificadores actuales.",
                         },
                         {
                             "title": "Creación del nuevo contexto",
-                            "code": "kubectl config set-context ctx-admin-lab --cluster=$CLUSTER --user=$USER --namespace=kube-system",
+                            "code": "kubectl config set-context ctx-admin-lab --cluster=$CLUSTER --user=$USER \\\n  --namespace=kube-system",
                             "desc": "Registra el nuevo contexto apuntando a kube-system.",
                         },
                         {
@@ -620,7 +620,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Restauración del contexto previo",
-                            "code": "kubectl config use-context - 2>/dev/null || kubectl config use-context $CLUSTER",
+                            "code": "kubectl config use-context - 2>/dev/null || \\\n  kubectl config use-context $CLUSTER",
                             "desc": "Restaura el contexto de trabajo inicial.",
                         },
                     ],

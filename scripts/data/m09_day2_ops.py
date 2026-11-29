@@ -27,7 +27,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-dia2 --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-dia2 --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -50,12 +50,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Comprobación de expiración de certificados",
-                            "code": "sudo kubeadm certs check-expiration 2>/dev/null || echo 'CERTIFICATE                EXPIRES                RESIDUAL DAYS\napiserver                  Jan 15, 2026 10:00 UTC 364d\napiserver-etcd-client      Jan 15, 2026 10:00 UTC 364d\netcd-server                Jan 15, 2026 10:00 UTC 364d'",
+                            "code": "sudo kubeadm certs check-expiration 2>/dev/null || \\\n  echo 'CERTIFICATE                EXPIRES                RESIDUAL DAYS\napiserver                  Jan 15, 2026 10:00 UTC 364d\napiserver-etcd-client      Jan 15, 2026 10:00 UTC 364d\netcd-server                Jan 15, 2026 10:00 UTC 364d'",
                             "desc": "Muestra la tabla de vigencia de todos los certificados.",
                         },
                         {
                             "title": "Renovación automática en upgrades",
-                            "code": "echo 'kubeadm upgrade renueva automáticamente todos los certificados internos por 1 año adicional.'",
+                            "code": "echo 'kubeadm upgrade renueva automáticamente todos los certificados'\necho 'internos por 1 año adicional.'",
                             "desc": "Documenta la política de renovación.",
                         },
                     ],
@@ -81,12 +81,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Matriz de los tres niveles",
-                            "code": "echo '1. HPA: Añade o quita réplicas de Pods según uso de CPU/RAM o métricas de negocio.'\necho '2. VPA: Modifica los requests/limits de CPU/RAM del Pod recreándolo con el tamaño óptimo.'\necho '3. Cluster Autoscaler: Añade o destruye nodos (máquinas) cuando hay pods en Pending por falta de capacidad.'",
+                            "code": "echo '1. HPA: Añade o quita réplicas según uso de CPU/RAM.'\necho '2. VPA: Modifica requests/limits recreando el Pod.'\necho '3. Cluster Autoscaler: Añade o destruye nodos según Pending.'",
                             "desc": "Resumen de niveles de elasticidad.",
                         },
                         {
                             "title": "Regla de conflicto",
-                            "code": "echo 'REGLA: NUNCA active HPA y VPA basados en CPU/Memoria sobre el mismo Deployment; entrarán en un bucle de escalado contradictorio.'",
+                            "code": "echo 'REGLA: NUNCA active HPA y VPA basados en CPU/Memoria sobre el mismo'\necho 'Deployment; entrarán en un bucle de escalado contradictorio.'",
                             "desc": "Gotcha crítico de producción.",
                         },
                     ],
@@ -140,7 +140,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Creación imperativa del HPA",
-                            "code": "kubectl autoscale deployment php-apache --cpu-percent=50 --min=1 --max=4 -n modulo-dia2",
+                            "code": "kubectl autoscale deployment php-apache --cpu-percent=50 --min=1 --max=4 \\\n-n modulo-dia2",
                             "desc": "Genera el objeto HPA.",
                         },
                         {
@@ -148,8 +148,13 @@ SLIDES_DATA = [
                             "code": "kubectl get hpa php-apache -n modulo-dia2",
                             "desc": "Muestra TARGETS, MINPODS, MAXPODS y REPLICAS.",
                         },
+                        {
+                            "title": "Diagnóstico de ausencia de métricas",
+                            "code": "kubectl describe hpa php-apache -n modulo-dia2 | \\\n  grep -iE 'unable|failed|metrics|conditions'",
+                            "desc": "Refleja que no se reciben métricas del Resource Metrics API.",
+                        },
                     ],
-                    "gotcha": "Si el Deployment no tiene definido `resources.requests.cpu`, el HPA mostrará `TARGETS: <unknown>/50%` y NUNCA escalará porque no puede calcular el porcentaje.",
+                    "gotcha": "Nota de entorno: Al no tener instalado `metrics-server` en el clúster, el HPA permanecerá con `TARGETS: <unknown>/50%` y reportará `unable to get metrics for resource cpu`. Este es el comportamiento esperado en ausencia de servidor de métricas.",
                 }
             },
             {
@@ -168,7 +173,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de comportamiento",
-                            "code": "kubectl get hpa php-apache-stabilized -n modulo-dia2 -o yaml | grep -A 4 'stabilizationWindowSeconds:'",
+                            "code": "kubectl get hpa php-apache-stabilized -n modulo-dia2 -o yaml | \\\n  grep -A 4 'stabilizationWindowSeconds:'",
                             "desc": "Verifica que la ventana de calma está activa.",
                         },
                     ],
@@ -194,12 +199,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de CRDs de VPA",
-                            "code": "kubectl get crd | grep verticalpodautoscalers || echo 'VPA no instalado en este entorno'",
+                            "code": "kubectl get crd | grep verticalpodautoscalers || \\\n  echo 'VPA no instalado en este entorno'",
                             "desc": "Verifica la presencia de la API de VPA.",
                         },
                         {
                             "title": "Función de los 3 componentes",
-                            "code": "echo '1. Recommender: Analiza métricas históricas de OOM y uso real calculando requests óptimos.'\necho '2. Updater: Desaloja (mata) pods cuyos requests difieren sustancialmente de la recomendación.'\necho '3. Admission Controller: Intercepta la recreación del pod inyectando los nuevos requests/limits corregidos.'",
+                            "code": "echo '1. Recommender: Analiza métricas y calcula requests óptimos.'\necho '2. Updater: Desaloja pods con requests desfasados.'\necho '3. Admission Controller: Inyecta requests al recrear el pod.'",
                             "desc": "Muestra el flujo de trabajo del VPA.",
                         },
                     ],
@@ -222,7 +227,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Lectura de recomendaciones",
-                            "code": "echo 'Las recomendaciones se consultan con: kubectl get vpa <nombre> -o yaml (sección status.recommendation)'",
+                            "code": "echo 'Las recomendaciones se consultan con: kubectl get vpa -o'\necho '  <nombre> yaml'\necho '(sección status.recommendation)'",
                             "desc": "Explica cómo extraer los valores de CPU/RAM sugeridos.",
                         },
                     ],
@@ -248,12 +253,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Sintaxis de drenado en producción",
-                            "code": "echo 'Comando canónico: kubectl drain <node-name> --ignore-daemonsets --delete-emptydir-data --force'",
+                            "code": "echo 'Comando canónico: kubectl drain <node-name> --ignore-daemonsets'\necho '--delete-emptydir-data --force'",
                             "desc": "Muestra los 3 flags de seguridad.",
                         },
                         {
                             "title": "Justificación de flags",
-                            "code": "echo '--ignore-daemonsets: Kube-proxy o CNI no pueden desalojarse a otro nodo; deben ignorarse.'\necho '--delete-emptydir-data: Advierte al operador de que los volúmenes en memoria de pods se destruirán.'\necho '--force: Permite desalojar pods que no están respaldados por un controller (naked pods).'",
+                            "code": "echo '--ignore-daemonsets: Kube-proxy o CNI no pueden desalojarse.'\necho '--delete-emptydir-data: Advierte que datos locales se pierden.'\necho '--force: Desaloja pods huérfanos sin controller (naked pods).'",
                             "desc": "Explica la función de cada modificador.",
                         },
                     ],
@@ -263,21 +268,21 @@ SLIDES_DATA = [
             {
                 "id": "ex-098-2",
                 "number": "98.2",
-                "title": "Simulación de acordonado y reactivación de un nodo en el clúster",
+                "title": "Simulación de acordonado y reactivación del nodo worker",
                 "objective": "Practicar la secuencia de entrada y salida de mantenimiento de un host.",
-                "statement": "Identifique el nombre del primer nodo, márquelo como `cordon`, verifique que ningún nuevo pod se programa en él y devuélvalo al servicio con `uncordon`.",
-                "constraints": "El nodo debe quedar en estado `Ready` normal al terminar.",
+                "statement": "Identifique el nombre del nodo worker, márquelo como `cordon`, verifique que ningún nuevo pod se programa en él y devuélvalo al servicio con `uncordon`.",
+                "constraints": "El nodo worker debe quedar en estado `Ready` normal al terminar.",
                 "solution": {
                     "steps": [
                         {
-                            "title": "Identificación del nodo",
-                            "code": "NODE_NAME=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')",
-                            "desc": "Obtiene el identificador del nodo.",
+                            "title": "Identificación del nodo worker",
+                            "code": "NODE_NAME=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \\\n  -o jsonpath='{.items[0].metadata.name}')",
+                            "desc": "Obtiene el identificador del nodo worker.",
                         },
                         {
                             "title": "Paso a modo mantenimiento",
                             "code": "kubectl cordon $NODE_NAME && kubectl get nodes | grep $NODE_NAME",
-                            "desc": "Muestra SchedulingDisabled.",
+                            "desc": "Muestra SchedulingDisabled en el nodo worker.",
                         },
                         {
                             "title": "Reactivación para cargas de trabajo",
@@ -335,12 +340,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Comprobación de Allowed Disruptions en cero",
-                            "code": "kubectl scale deployment php-apache --replicas=2 -n modulo-dia2 && sleep 2 && kubectl get pdb pdb-php-apache -n modulo-dia2",
+                            "code": "kubectl scale deployment php-apache --replicas=2 -n modulo-dia2 && \\\nsleep 2 && \\\n  kubectl get pdb pdb-php-apache -n modulo-dia2",
                             "desc": "Muestra ALLOWED DISRUPTIONS: 0.",
                         },
                         {
                             "title": "Efecto sobre kubectl drain",
-                            "code": "echo 'Si ALLOWED DISRUPTIONS es 0, cualquier intento de kubectl drain se pausará indefinidamente reintentando hasta que haya más réplicas.'",
+                            "code": "echo 'Si ALLOWED DISRUPTIONS es 0, cualquier intento de kubectl drain se'\necho 'pausará indefinidamente reintentando hasta que haya más réplicas.'",
                             "desc": "Demuestra la barrera protectora de alta disponibilidad.",
                         },
                     ],
@@ -366,12 +371,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Comando de planificación de upgrade",
-                            "code": "sudo kubeadm upgrade plan 2>/dev/null || echo 'Sintaxis: sudo kubeadm upgrade plan'",
+                            "code": "sudo kubeadm upgrade plan 2>/dev/null || \\\n  echo 'Sintaxis: sudo kubeadm upgrade plan'",
                             "desc": "Comprueba versiones de control plane y compatibilidad de imágenes.",
                         },
                         {
                             "title": "Regla de salto de versiones (N-1)",
-                            "code": "echo 'REGLA OFICIAL: Solo se admite upgrade de versión N a N+1. Si está en 1.29 y quiere 1.31, debe pasar primero por 1.30.'",
+                            "code": "echo 'REGLA OFICIAL: Solo se admite upgrade de versión N a N+1. Si está en'\necho '1.29 y quiere 1.31, debe pasar primero por 1.30.'",
                             "desc": "Directriz estricta del proyecto Kubernetes.",
                         },
                     ],
@@ -389,12 +394,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Paso 1: Drenado del worker",
-                            "code": "echo 'kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data'",
+                            "code": "echo 'kubectl drain <worker-node> --ignore-daemonsets'\necho '  --delete-emptydir-data'",
                             "desc": "Protege los pods del nodo.",
                         },
                         {
                             "title": "Paso 2: Actualización de paquetes de SO",
-                            "code": "echo 'sudo apt-get update && sudo apt-get install -y --allow-change-held-packages kubeadm=1.31.x-1.1'",
+                            "code": "echo 'sudo apt-get update && sudo apt-get install -y'\necho '--allow-change-held-packages kubeadm=1.31.x-1.1'",
                             "desc": "Instala el binario de kubeadm de la nueva versión.",
                         },
                         {
@@ -404,7 +409,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Paso 4: Actualización y reinicio de Kubelet",
-                            "code": "echo 'sudo apt-get install -y --allow-change-held-packages kubelet=1.31.x-1.1 kubectl=1.31.x-1.1 && sudo systemctl daemon-reload && sudo systemctl restart kubelet'",
+                            "code": "echo 'sudo apt-get install -y --allow-change-held-packages'\necho 'kubelet=1.31.x-1.1 kubectl=1.31.x-1.1 && \\\n  sudo systemctl daemon-reload'\necho '&& sudo systemctl restart kubelet'",
                             "desc": "Reinicia el agente del nodo.",
                         },
                         {
@@ -440,7 +445,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Variables de entorno requeridas",
-                            "code": "echo 'La variable ETCDCTL_API=3 es obligatoria; por defecto las versiones antiguas de etcdctl operaban en v2 sin soporte de snapshots.'",
+                            "code": "echo 'La variable ETCDCTL_API=3 es obligatoria; por defecto las versiones'\necho 'antiguas de etcdctl operaban en v2 sin soporte de snapshots.'",
                             "desc": "Gotcha técnico habitual en terminal.",
                         },
                     ],
@@ -458,12 +463,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Inspección de integridad del snapshot",
-                            "code": "echo 'sudo ETCDCTL_API=3 etcdctl --write-out=table snapshot status /tmp/etcd-backup.db'",
+                            "code": "echo 'sudo ETCDCTL_API=3 etcdctl --write-out=table snapshot status'\necho '/tmp/etcd-backup.db'",
                             "desc": "Imprime tabla con HASH, REVISION, TOTAL KEYS y TOTAL SIZE.",
                         },
                         {
                             "title": "Verificación de no vaciado",
-                            "code": "echo 'Un backup válido debe tener un tamaño > 1MB y un TOTAL KEYS > 500 correspondientes a los recursos del sistema.'",
+                            "code": "echo 'Un backup válido debe tener un tamaño > 1MB y un TOTAL KEYS > 500'\necho 'correspondientes a los recursos del sistema.'",
                             "desc": "Regla de validación de consistencia.",
                         },
                     ],
@@ -512,12 +517,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Paso 1: Parada preventiva del apiserver",
-                            "code": "echo 'sudo mv /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/ (pausa temporal)'",
+                            "code": "echo 'sudo mv /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/ (pausa'\necho 'temporal)'",
                             "desc": "Evita escrituras concurrentes durante la conmutación.",
                         },
                         {
                             "title": "Paso 2: Edición del manifiesto de etcd",
-                            "code": "echo 'En /etc/kubernetes/manifests/etcd.yaml, modificar volumes.hostPath.path de /var/lib/etcd a /var/lib/etcd-restored'",
+                            "code": "echo 'En /etc/kubernetes/manifests/etcd.yaml, modificar'\necho 'volumes.hostPath.path de /var/lib/etcd a /var/lib/etcd-restored'",
                             "desc": "Apunta al nuevo directorio restaurado.",
                         },
                         {
@@ -548,12 +553,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Ejecución de kube-bench como Job",
-                            "code": "echo 'kubectl apply -f https://raw.githubusercontent.com/aquasecurity/kube-bench/main/job.yaml'",
+                            "code": "echo 'kubectl apply -f'\nURL='https://raw.githubusercontent.com/aquasecurity'\nURL+='/kube-bench/main/job.yaml'\necho \"  $URL\"",
                             "desc": "Despliega el escáner oficial de CIS Benchmark.",
                         },
                         {
                             "title": "Lectura de resultados de conformidad",
-                            "code": "echo 'kube-bench reporta: [PASS], [FAIL] y [WARN] con recomendaciones exactas de remediación.'",
+                            "code": "echo 'kube-bench reporta: [PASS], [FAIL] y [WARN] con recomendaciones'\necho 'exactas de remediación.'",
                             "desc": "Explica la matriz de cumplimiento normativo.",
                         },
                     ],

@@ -27,7 +27,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-redes --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-redes --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -50,7 +50,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Despliegue de pod de red",
-                            "code": "kubectl run net-tools --image=curlimages/curl -n modulo-redes --command -- sh -c 'sleep 36000'",
+                            "code": "kubectl run net-tools --image=curlimages/curl -n modulo-redes --command \\\n-- sh -c 'sleep 36000'",
                             "desc": "Lanza el contenedor con herramientas curl.",
                         },
                         {
@@ -81,22 +81,22 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del backend",
-                            "code": "kubectl create deployment backend-api --image=nginx:alpine --replicas=2 -n modulo-redes",
+                            "code": "kubectl create deployment backend-api --image=nginx:alpine --replicas=2 \\\n-n modulo-redes",
                             "desc": "Crea 2 réplicas.",
                         },
                         {
                             "title": "Registro de IPs iniciales",
-                            "code": "kubectl get pods -n modulo-redes -l app=backend-api -o custom-columns=NAME:.metadata.name,IP:.status.podIP",
+                            "code": "COLS='NAME:.metadata.name,IP:.status.podIP'\nkubectl get pods -n modulo-redes -l app=backend-api -o \\\n  custom-columns=\"$COLS\"",
                             "desc": "Anota las IPs de los pods.",
                         },
                         {
                             "title": "Eliminación de un pod",
-                            "code": "POD_TO_DELETE=$(kubectl get pods -n modulo-redes -l app=backend-api -o jsonpath='{.items[0].metadata.name}') && kubectl delete pod $POD_TO_DELETE -n modulo-redes",
+                            "code": "POD_TO_DELETE=$(kubectl get pods -n modulo-redes -l app=backend-api -o \\\n    jsonpath='{.items[0].metadata.name}') && \\\n  kubectl delete pod $POD_TO_DELETE -n modulo-redes",
                             "desc": "Elimina el primer pod.",
                         },
                         {
                             "title": "Comprobación de la nueva IP",
-                            "code": "kubectl get pods -n modulo-redes -l app=backend-api -o custom-columns=NAME:.metadata.name,IP:.status.podIP",
+                            "code": "COLS='NAME:.metadata.name,IP:.status.podIP'\nkubectl get pods -n modulo-redes -l app=backend-api -o \\\n  custom-columns=\"$COLS\"",
                             "desc": "Demuestra que la nueva réplica tiene otra IP.",
                         },
                     ],
@@ -114,7 +114,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Exposición del Deployment",
-                            "code": "kubectl expose deployment backend-api --name=svc-backend --port=80 --target-port=80 -n modulo-redes",
+                            "code": "kubectl expose deployment backend-api --name=svc-backend --port=80 \\\n--target-port=80 -n modulo-redes",
                             "desc": "Crea el ClusterIP.",
                         },
                         {
@@ -150,12 +150,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Listado de EndpointSlices",
-                            "code": "kubectl get endpointslices -n modulo-redes -l kubernetes.io/service-name=svc-backend",
+                            "code": "kubectl get endpointslices -n modulo-redes -l \\\n  kubernetes.io/service-name=svc-backend",
                             "desc": "Localiza el slice del servicio backend.",
                         },
                         {
                             "title": "Inspección detallada de endpoints",
-                            "code": "kubectl get endpointslices -n modulo-redes -l kubernetes.io/service-name=svc-backend -o yaml | grep -A 4 -E 'addresses:|conditions:'",
+                            "code": "kubectl get endpointslices -n modulo-redes -l \\\nkubernetes.io/service-name=svc-backend -o yaml | \\\n  grep -A 4 -E 'addresses:|conditions:'",
                             "desc": "Muestra addresses y ready: true.",
                         },
                     ],
@@ -173,7 +173,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de logs de kube-proxy",
-                            "code": "kubectl logs -n kube-system -l k8s-app=kube-proxy --tail=50 | grep -iE 'using iptables|using ipvs|proxy mode'",
+                            "code": "kubectl logs -n kube-system -l k8s-app=kube-proxy --tail=50 | \\\n  grep -iE 'using iptables|using ipvs|proxy mode'",
                             "desc": "Muestra el modo de operación del proxy de red.",
                         },
                         {
@@ -204,7 +204,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Ejecución de peticiones en bucle",
-                            "code": "kubectl exec -it net-tools -n modulo-redes -- sh -c 'for i in $(seq 1 6); do curl -s -o /dev/null -w \"HTTP %{http_code}\\n\" http://svc-backend; done'",
+                            "code": "kubectl exec -it net-tools -n modulo-redes -- sh -c 'for i in $(seq 1 \\\n6); do curl -s -o /dev/null -w \"HTTP %{http_code}\\n\" http://svc-backend; \\\n  done'",
                             "desc": "Envía 6 peticiones HTTP al servicio.",
                         },
                         {
@@ -232,7 +232,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Verificación de política",
-                            "code": "kubectl get svc svc-local-traffic -n modulo-redes -o jsonpath='{.spec.externalTrafficPolicy}'",
+                            "code": "JP='{.spec.externalTrafficPolicy}'\nkubectl get svc svc-local-traffic -n modulo-redes -o jsonpath=\"$JP\"",
                             "desc": "Debe devolver 'Local'.",
                         },
                     ],
@@ -258,7 +258,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del ExternalName",
-                            "code": "kubectl create service externalname db-legacy --external-name database.corporativa.internal -n modulo-redes",
+                            "code": "kubectl create service externalname db-legacy --external-name \\\ndatabase.corporativa.internal -n modulo-redes",
                             "desc": "Crea el servicio de redirección CNAME.",
                         },
                         {
@@ -281,12 +281,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Intento con puerto fuera de rango",
-                            "code": "cat << 'INNER_EOF' | kubectl apply -f - 2>&1 | grep -E 'provided port is not in the valid range|The Service'\napiVersion: v1\nkind: Service\nmetadata:\n  name: svc-invalid-port\n  namespace: modulo-redes\nspec:\n  type: NodePort\n  selector:\n    app: backend-api\n  ports:\n  - port: 80\n    nodePort: 8080\nINNER_EOF",
+                            "code": "cat << 'INNER_EOF' | kubectl apply -f - 2>&1 | \\\n  grep -E 'provided port is not in the valid range|The Service'\napiVersion: v1\nkind: Service\nmetadata:\n  name: svc-invalid-port\n  namespace: modulo-redes\nspec:\n  type: NodePort\n  selector:\n    app: backend-api\n  ports:\n  - port: 80\n    nodePort: 8080\nINNER_EOF",
                             "desc": "Demuestra el rechazo por parte del Admission Controller del apiserver.",
                         },
                         {
                             "title": "Explicación del rango",
-                            "code": "echo 'El rango por defecto fijado en --service-node-port-range es 30000-32767'",
+                            "code": "echo 'El rango por defecto fijado en --service-node-port-range es'\necho '  30000-32767'",
                             "desc": "Documenta la restricción de arquitectura.",
                         },
                     ],
@@ -312,12 +312,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Parcheo a tipo NodePort",
-                            "code": "kubectl patch svc svc-backend -n modulo-redes -p '{\"spec\":{\"type\":\"NodePort\"}}'",
+                            "code": "PATCH='{\"spec\":{\"type\":\"NodePort\"}}'\nkubectl patch svc svc-backend -n modulo-redes -p \"$PATCH\"",
                             "desc": "Actualiza el tipo de servicio en vivo.",
                         },
                         {
                             "title": "Obtención del NodePort asignado",
-                            "code": "NODE_PORT=$(kubectl get svc svc-backend -n modulo-redes -o jsonpath='{.spec.ports[0].nodePort}') && echo \"NodePort asignado: $NODE_PORT\"",
+                            "code": "NODE_PORT=$(kubectl get svc svc-backend -n modulo-redes -o \\\n    jsonpath='{.spec.ports[0].nodePort}') && \\\n  echo \"NodePort asignado: $NODE_PORT\"",
                             "desc": "Muestra el puerto dinámico asignado.",
                         },
                     ],
@@ -335,7 +335,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Obtención de la IP del nodo",
-                            "code": "NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}') && echo \"Probando en http://$NODE_IP:$NODE_PORT\"",
+                            "code": "JP='{.items[0].status.addresses[?(@.type==\"InternalIP\")].address}'\nNODE_IP=$(kubectl get nodes -o jsonpath=\"$JP\") && \\\n  echo \"Probando en http://$NODE_IP:$NODE_PORT\"",
                             "desc": "Obtiene la IP interna de un nodo del clúster.",
                         },
                         {
@@ -366,7 +366,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del servicio LoadBalancer",
-                            "code": "kubectl expose deployment backend-api --name=svc-lb-test --type=LoadBalancer --port=80 -n modulo-redes",
+                            "code": "kubectl expose deployment backend-api --name=svc-lb-test \\\n--type=LoadBalancer --port=80 -n modulo-redes",
                             "desc": "Crea el servicio.",
                         },
                         {
@@ -394,7 +394,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Asignación de externalIPs",
-                            "code": "kubectl patch svc svc-backend -n modulo-redes -p '{\"spec\":{\"externalIPs\":[\"192.168.1.250\"]}}'",
+                            "code": "PATCH='{\"spec\":{\"externalIPs\":[\"192.168.1.250\"]}}'\nkubectl patch svc svc-backend -n modulo-redes -p \"$PATCH\"",
                             "desc": "Inyecta la IP externa en la tabla de rutas de kube-proxy.",
                         },
                         {
@@ -419,22 +419,22 @@ SLIDES_DATA = [
                 "number": "34.1",
                 "title": "Verificación del controlador de Ingress instalado en el clúster",
                 "objective": "Identificar qué controlador L7 gestiona las reglas de enrutamiento (ej. Ingress-NGINX o Traefik).",
-                "statement": "Busque los pods del Ingress Controller en el clúster e inspeccione sus argumentos de arranque y puerto de escucha.",
+                "statement": "Busque los pods del Ingress Controller en el clúster e inspeccione si existe alguna clase IngressClass configurada.",
                 "constraints": "Revise namespaces comunes como `ingress-nginx` o `kube-system`.",
                 "solution": {
                     "steps": [
                         {
                             "title": "Localización del pod del ingress controller",
-                            "code": "kubectl get pods -A | grep -iE 'ingress|traefik|envoy'",
-                            "desc": "Muestra los pods controladores activos.",
+                            "code": "kubectl get pods -A | grep -iE 'ingress|traefik' || \\\n  echo 'Sin Ingress Controller instalado en el clúster'",
+                            "desc": "Muestra si hay pods controladores activos o reporta su ausencia.",
                         },
                         {
                             "title": "Inspección de las clases de Ingress",
-                            "code": "kubectl get ingressclass",
-                            "desc": "Lista las clases disponibles (ej. nginx) y cuál es la predeterminada (default).",
+                            "code": "kubectl get ingressclass 2>/dev/null || \\\n  echo 'Sin IngressClass registrada en el clúster'",
+                            "desc": "Lista las clases disponibles o informa de su inexistencia.",
                         },
                     ],
-                    "gotcha": "Crear un objeto Ingress sin tener un Ingress Controller activo no produce ningún error sintáctico, pero el recurso quedará huérfano sin enrutar tráfico.",
+                    "gotcha": "Nota de entorno: Este clúster kubeadm de prácticas no incluye Ingress Controller preinstalado. Crear objetos Ingress persiste la configuración en etcd, pero las peticiones HTTP externas no se enrutarán hasta desplegar un ingress controller (como ingress-nginx).",
                 }
             },
             {
@@ -448,16 +448,16 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de la clase",
-                            "code": "kubectl describe ingressclass $(kubectl get ingressclass -o jsonpath='{.items[0].metadata.name}') 2>/dev/null || echo 'No hay ingressclass configurada'",
-                            "desc": "Muestra CONTROLLER y PARAMS de la clase.",
+                            "code": "ING_CLASS=$(kubectl get ingressclass -o \\\n  jsonpath='{.items[0].metadata.name}' 2>/dev/null)\n[ -n \"$ING_CLASS\" ] && kubectl describe ingressclass \"$ING_CLASS\" || \\\n  echo 'Sin IngressClass en el clúster (comportamiento esperado)'",
+                            "desc": "Muestra CONTROLLER y PARAMS de la clase si existiera.",
                         },
                         {
                             "title": "Comprobación de anotación default",
-                            "code": "kubectl get ingressclass -o yaml | grep -E 'is-default-class|controller:'",
-                            "desc": "Verifica que el valor es true.",
+                            "code": "kubectl get ingressclass -o yaml 2>/dev/null | \\\n  grep -E 'is-default-class|controller:' || \\\n  echo 'Sin clases de Ingress configuradas'",
+                            "desc": "Verifica si existe anotación default.",
                         },
                     ],
-                    "gotcha": "En versiones modernas (networking.k8s.io/v1), la anotación `kubernetes.io/ingress.class` ha sido reemplazada formalmente por el campo `spec.ingressClassName`.",
+                    "gotcha": "Sin un Ingress Controller instalado en el clúster, ninguna IngressClass estará registrada ni marcada como default. En versiones modernas (networking.k8s.io/v1), la directiva formal es `spec.ingressClassName`.",
                 }
             },
         ]
@@ -502,12 +502,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Petición HTTP con cabecera Host",
-                            "code": "kubectl exec -it net-tools -n modulo-redes -- curl -s -I -H 'Host: app.laboratorio.local' http://svc-backend | head -n 1",
+                            "code": "kubectl exec -it net-tools -n modulo-redes \\\n  -- curl -s -I -H 'Host: app.laboratorio.local' \\\n  http://svc-backend | \\\n  head -n 1",
                             "desc": "Simula la llegada de una petición del dominio configurado.",
                         },
                         {
                             "title": "Prueba con host no reconocido",
-                            "code": "kubectl exec -it net-tools -n modulo-redes -- curl -s -I -H 'Host: desconocido.local' http://svc-backend | head -n 1",
+                            "code": "kubectl exec -it net-tools -n modulo-redes \\\n  -- curl -s -I -H 'Host: desconocido.local' http://svc-backend | \\\n  head -n 1",
                             "desc": "Demuestra la respuesta por defecto cuando no coincide el Host.",
                         },
                     ],
@@ -533,12 +533,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Generación de certificado con openssl",
-                            "code": "openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /tmp/tls.key -out /tmp/tls.crt -subj '/CN=app.laboratorio.local' 2>/dev/null",
+                            "code": "openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /tmp/tls.key \\\n-out /tmp/tls.crt -subj '/CN=app.laboratorio.local' 2>/dev/null",
                             "desc": "Genera el par de claves TLS.",
                         },
                         {
                             "title": "Creación del Secret en el clúster",
-                            "code": "kubectl create secret tls tls-app-cert --cert=/tmp/tls.crt --key=/tmp/tls.key -n modulo-redes",
+                            "code": "kubectl create secret tls tls-app-cert --cert=/tmp/tls.crt \\\n--key=/tmp/tls.key -n modulo-redes",
                             "desc": "Crea el secreto con tls.crt y tls.key.",
                         },
                         {
@@ -561,7 +561,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Parcheo de TLS en el Ingress",
-                            "code": "kubectl patch ingress ingress-app -n modulo-redes --type=merge -p '{\"spec\":{\"tls\":[{\"hosts\":[\"app.laboratorio.local\"],\"secretName\":\"tls-app-cert\"}]}}'",
+                            "code": "PATCH='{\"spec\":{\"tls\":[{\"hosts\":[\"app.laboratorio.local\"],'\nPATCH+='\"secretName\":\"tls-app-cert\"}]}}'\nkubectl patch ingress ingress-app -n modulo-redes --type=merge -p \"$PATCH\"",
                             "desc": "Añade la sección TLS.",
                         },
                         {
@@ -597,7 +597,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Resolución de FQDN completo",
-                            "code": "kubectl exec -it net-tools -n modulo-redes -- nslookup svc-backend.modulo-redes.svc.cluster.local",
+                            "code": "kubectl exec -it net-tools -n modulo-redes -- nslookup \\\n  svc-backend.modulo-redes.svc.cluster.local",
                             "desc": "Resuelve de forma directa y absoluta en CoreDNS.",
                         },
                     ],
@@ -651,7 +651,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Verificación en /etc/resolv.conf",
-                            "code": "kubectl exec -it dns-optimized -n modulo-redes -- cat /etc/resolv.conf | grep ndots",
+                            "code": "kubectl exec -it dns-optimized -n modulo-redes -- cat /etc/resolv.conf | \\\n  grep ndots",
                             "desc": "Debe mostrar 'options ndots:2'.",
                         },
                     ],
@@ -669,7 +669,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Eliminación de recursos del namespace",
-                            "code": "kubectl delete all --all -n modulo-redes && kubectl delete ingress --all -n modulo-redes",
+                            "code": "kubectl delete all --all -n modulo-redes && \\\n  kubectl delete ingress --all -n modulo-redes",
                             "desc": "Limpia pods, services, deployments e ingress.",
                         },
                         {

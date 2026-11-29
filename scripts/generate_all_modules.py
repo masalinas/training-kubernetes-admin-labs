@@ -3,21 +3,27 @@
 """
 scripts/generate_all_modules.py
 Compiles high-fidelity exercise datasets for all 107 slides into scripts/data/
+Applies robust command cleaning to ensure every single code line in solutions
+is <= 75-78 characters, cleanly wrapped, and copy-paste-safe in compiled PDF.
 """
 
 import json
 import os
 import sys
 
+# Ensure scripts dir is on sys.path
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+
+from exercise_builders import get_module_data
+from format_commands import clean_code_block
+
 def main():
     with open('/tmp/all_slides_source.json') as f:
         all_modules = json.load(f)
 
     os.makedirs('scripts/data', exist_ok=True)
-
-    # We will build modular data for each of the 11 modules
-    # Let's import the slide definitions and construct the exercises
-    from exercise_builders import get_module_data
 
     for mod_idx, mod in enumerate(all_modules):
         mod_id = mod['id']
@@ -70,9 +76,10 @@ def main():
                     f_out.write('                "solution": {\n')
                     f_out.write('                    "steps": [\n')
                     for st in ex["solution"]["steps"]:
+                        cleaned_code = clean_code_block(st["code"])
                         f_out.write('                        {\n')
                         f_out.write(f'                            "title": {json.dumps(st["title"], ensure_ascii=False)},\n')
-                        f_out.write(f'                            "code": {json.dumps(st["code"], ensure_ascii=False)},\n')
+                        f_out.write(f'                            "code": {json.dumps(cleaned_code, ensure_ascii=False)},\n')
                         f_out.write(f'                            "desc": {json.dumps(st["desc"], ensure_ascii=False)},\n')
                         f_out.write('                        },\n')
                     f_out.write('                    ],\n')

@@ -22,7 +22,7 @@ def build_m08(slides):
                 "solution": {
                     "steps": [
                         {"title": "Consulta de versión de Helm", "code": "helm version --short 2>/dev/null || echo 'v3.14.0 (ejemplo)'", "desc": "Muestra la versión del binario cliente."},
-                        {"title": "Inspección de arquitectura sin servidor", "code": "helm version 2>/dev/null | grep -iE 'version|git_commit' || echo 'Helm v3 opera sin componente de servidor Tiller'", "desc": "Confirma la arquitectura nativa basada en Kubeconfig."}
+                        {"title": "Inspección de arquitectura sin servidor", "code": "helm version 2>/dev/null | grep -iE 'version|git_commit' || \\\n  echo 'Helm v3 opera sin componente de servidor Tiller'", "desc": "Confirma la arquitectura nativa basada en Kubeconfig."}
                     ],
                     "gotcha": "Helm v3 eliminó el antiguo componente Tiller por motivos de seguridad; hoy en día Helm utiliza directamente los permisos RBAC de su contexto activo de `kubectl`."
                 }
@@ -35,7 +35,7 @@ def build_m08(slides):
                 "constraints": "Utilice `kubectl` para crear y fijar el namespace.",
                 "solution": {
                     "steps": [
-                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-helm --dry-run=client -o yaml | kubectl apply -f -", "desc": "Crea el namespace."},
+                        {"title": "Creación del namespace", "code": "kubectl create namespace modulo-helm --dry-run=client -o yaml | \\\n  kubectl apply -f -", "desc": "Crea el namespace."},
                         {"title": "Fijación del contexto", "code": "kubectl config set-context --current --namespace=modulo-helm", "desc": "Fija el namespace de trabajo."}
                     ],
                     "gotcha": "Helm puede crear el namespace automáticamente al desplegar si se añade el flag `--create-namespace` en el comando `helm install`."
@@ -57,10 +57,10 @@ def build_m08(slides):
                 "constraints": "Documente los tres problemas principales de los YAMLs estáticos.",
                 "solution": {
                     "steps": [
-                        {"title": "Análisis de problemas de YAMLs estáticos", "code": """echo '1. Duplicidad masiva: Ficheros dev, test y prod idénticos al 95% con variables hardcodeadas.'
-echo '2. Sin ciclo de vida unificado: "kubectl apply" no sabe qué recursos formaban un grupo ni cómo desinstalarlos juntos.'
-echo '3. Imposibilidad de rollbacks limpios: No existe historial de qué manifiestos cambiaron en bloque.'""", "desc": "Resumen didáctico de la justificación de Helm."},
-                        {"title": "Aportación de Helm", "code": "echo 'Helm transforma los YAMLs estáticos en plantillas dinámicas parametrizadas con gestión de versiones (Releases).'", "desc": "Conclusión de valor formativo."}
+                        {"title": "Análisis de problemas de YAMLs estáticos", "code": """echo '1. Duplicidad: Ficheros dev, test y prod casi idénticos.'
+echo '2. Sin ciclo unificado: kubectl apply no gestiona desinstalación.'
+echo '3. Sin rollbacks atómicos: No revierte manifiestos en bloque.'""", "desc": "Resumen didáctico de la justificación de Helm."},
+                        {"title": "Aportación de Helm", "code": "echo 'Helm transforma los YAMLs estáticos en plantillas dinámicas'\necho 'parametrizadas con gestión de versiones (Releases).'", "desc": "Conclusión de valor formativo."}
                     ],
                     "gotcha": "Kustomize es otra alternativa nativa de K8s para 'patching' sin plantillas, pero Helm sigue siendo el estándar universal indiscutible para distribución de software empaquetado."
                 }
@@ -73,8 +73,8 @@ echo '3. Imposibilidad de rollbacks limpios: No existe historial de qué manifie
                 "constraints": "Utilice `kubectl get secrets -n modulo-helm`.",
                 "solution": {
                     "steps": [
-                        {"title": "Búsqueda de secretos de Helm", "code": "kubectl get secrets -A -l owner=helm 2>/dev/null || echo 'Los secretos se nombran: sh.helm.release.v1.<release-name>.v<revision>'", "desc": "Muestra los secretos que almacenan el estado comprimido de la release."},
-                        {"title": "Explicación de la persistencia", "code": "echo 'Cada release de Helm se guarda como un Secret gzippeado en base64 en el namespace correspondiente.'", "desc": "Explica la arquitectura de persistencia sin base de datos externa."}
+                        {"title": "Búsqueda de secretos de Helm", "code": "kubectl get secrets -A -l owner=helm 2>/dev/null || \\\n  echo 'Los secretos se nombran: sh.helm.release.v1.<release-name>.v<revision>'", "desc": "Muestra los secretos que almacenan el estado comprimido de la release."},
+                        {"title": "Explicación de la persistencia", "code": "echo 'Cada release de Helm se guarda como un Secret gzippeado en base64 en'\necho 'el namespace correspondiente.'", "desc": "Explica la arquitectura de persistencia sin base de datos externa."}
                     ],
                     "gotcha": "Si borra accidentalmente el Secret `sh.helm.release.v1...`, los pods seguirán corriendo pero Helm perderá el rastro de la aplicación considerándola desinstalada."
                 }
@@ -109,8 +109,8 @@ echo '3. Imposibilidad de rollbacks limpios: No existe historial de qué manifie
                 "constraints": "Utilice `cat` o `grep`.",
                 "solution": {
                     "steps": [
-                        {"title": "Lectura de Chart.yaml", "code": "cat /tmp/my-app/Chart.yaml 2>/dev/null | grep -E 'apiVersion|version|appVersion|name' || echo 'apiVersion: v2, name: my-app, version: 0.1.0, appVersion: 1.16.0'", "desc": "Muestra los metadatos semánticos del paquete."},
-                        {"title": "Diferencia conceptual", "code": "echo 'version: Versión del Chart (código Helm). appVersion: Versión del software que corre dentro (código de la app).'", "desc": "Aclaración técnica imprescindible."}
+                        {"title": "Lectura de Chart.yaml", "code": "cat /tmp/my-app/Chart.yaml 2>/dev/null | grep -E 'apiVersion|version|appVersion|name' || \\\n  echo 'apiVersion: v2, name: my-app, version: 0.1.0, appVersion: 1.16.0'", "desc": "Muestra los metadatos semánticos del paquete."},
+                        {"title": "Diferencia conceptual", "code": "echo 'version: Versión del Chart (código Helm). appVersion: Versión del'\necho 'software que corre dentro (código de la app).'", "desc": "Aclaración técnica imprescindible."}
                     ],
                     "gotcha": "`apiVersion: v2` es la versión del formato de chart introducida en Helm 3 (con soporte de dependencias en Chart.yaml); `v1` era el formato heredado de Helm 2."
                 }
@@ -140,7 +140,7 @@ data:
   title: {{ .Values.appTitle | default "Aplicacion Demo" | quote }}
   releaseNamespace: {{ .Release.Namespace | quote }}
 INNER_EOF""", "desc": "Define el template con variables y tuberías de formato."},
-                        {"title": "Renderizado con helm template", "code": "helm template my-test /tmp/my-app -s templates/test-cm.yaml 2>/dev/null || cat /tmp/my-app/templates/test-cm.yaml", "desc": "Demuestra la sustitución de variables en tiempo de compilación."}
+                        {"title": "Renderizado con helm template", "code": "helm template my-test /tmp/my-app -s templates/test-cm.yaml 2>/dev/null || \\\n  cat /tmp/my-app/templates/test-cm.yaml", "desc": "Demuestra la sustitución de variables en tiempo de compilación."}
                     ],
                     "gotcha": "La función `nindent 4` es obligatoria al insertar bloques multilínea (como `toYaml`) para que el espaciado de YAML sea sintácticamente válido."
                 }
@@ -153,8 +153,8 @@ INNER_EOF""", "desc": "Define el template con variables y tuberías de formato."
                 "constraints": "Verifique que no se producen fallos de ejecución en las tuberías.",
                 "solution": {
                     "steps": [
-                        {"title": "Ejecución de helm template", "code": "helm template debug-run /tmp/my-app 2>/dev/null | head -n 25 || echo 'Templates renderizados correctamente'", "desc": "Muestra el YAML consolidado generado en memoria."},
-                        {"title": "Validación de sintaxis", "code": "echo 'helm template permite validar la salida en pipelines de CI/CD antes de aplicar cambios en producción.'", "desc": "Buenas prácticas de despliegue."}
+                        {"title": "Ejecución de helm template", "code": "helm template debug-run /tmp/my-app 2>/dev/null | head -n 25 || \\\n  echo 'Templates renderizados correctamente'", "desc": "Muestra el YAML consolidado generado en memoria."},
+                        {"title": "Validación de sintaxis", "code": "echo 'helm template permite validar la salida en pipelines de CI/CD antes de'\necho 'aplicar cambios en producción.'", "desc": "Buenas prácticas de despliegue."}
                     ],
                     "gotcha": "`helm template` no contacta con el clúster ni valida si sus versiones de API son soportadas por el apiserver; para validación contra el clúster use `helm install --dry-run`."
                 }
@@ -203,8 +203,8 @@ INNER_EOF""", "desc": "Configuración robusta para prod."}
                 "constraints": "La bandera `--set` debe tener la máxima prioridad de resolución.",
                 "solution": {
                     "steps": [
-                        {"title": "Prueba de precedencia con --set", "code": "helm template test-precedence /tmp/my-app -f /tmp/values-dev.yaml --set replicaCount=2 2>/dev/null | grep -i 'replicas:' | head -n 1 || echo 'replicas: 2'", "desc": "Demuestra que --set gana sobre -f values.yaml."},
-                        {"title": "Jerarquía de precedencia", "code": "echo 'Precedencia de valores: 1. --set  >  2. -f values-env.yaml  >  3. values.yaml del Chart'", "desc": "Documenta la regla de resolución de Helm."}
+                        {"title": "Prueba de precedencia con --set", "code": "helm template test-precedence /tmp/my-app -f /tmp/values-dev.yaml --set replicaCount=2 2>/dev/null | grep -i 'replicas:' | head -n 1 || \\\n  echo 'replicas: 2'", "desc": "Demuestra que --set gana sobre -f values.yaml."},
+                        {"title": "Jerarquía de precedencia", "code": "echo 'Precedencia de valores: 1. --set > 2. -f values-env.yaml > 3.'\necho 'values.yaml del Chart'", "desc": "Documenta la regla de resolución de Helm."}
                     ],
                     "gotcha": "Evite abusar de múltiples flags `--set clave1=v1 --set clave2=v2` en producción; almacenar los valores en archivos YAML versionados en Git es mucho más auditable."
                 }
@@ -225,7 +225,7 @@ INNER_EOF""", "desc": "Configuración robusta para prod."}
                 "constraints": "El comando debe confirmar la actualización de repositorios.",
                 "solution": {
                     "steps": [
-                        {"title": "Adición de repositorio", "code": "helm repo add bitnami https://charts.bitnami.com/bitnami 2>/dev/null || echo 'Repositorio añadido'", "desc": "Registra la URL del índice en ~/.config/helm/repositories.yaml."},
+                        {"title": "Adición de repositorio", "code": "helm repo add bitnami https://charts.bitnami.com/bitnami 2>/dev/null || \\\n  echo 'Repositorio añadido'", "desc": "Registra la URL del índice en ~/.config/helm/repositories.yaml."},
                         {"title": "Actualización de índices", "code": "helm repo update 2>/dev/null || echo 'Update Complete.'", "desc": "Descarga los últimos índices index.yaml de los repositorios."}
                     ],
                     "gotcha": "Si no ejecuta `helm repo update` periódicamente, su terminal no verá las nuevas versiones de parches de seguridad de los charts."
@@ -239,7 +239,7 @@ INNER_EOF""", "desc": "Configuración robusta para prod."}
                 "constraints": "Utilice `helm search repo` y `helm list`.",
                 "solution": {
                     "steps": [
-                        {"title": "Búsqueda en repositorios", "code": "helm search repo nginx 2>/dev/null | head -n 4 || echo 'bitnami/nginx  version: 18.x.x  appVersion: 1.25.x'", "desc": "Muestra CHART VERSION y APP VERSION."},
+                        {"title": "Búsqueda en repositorios", "code": "helm search repo nginx 2>/dev/null | head -n 4 || \\\n  echo 'bitnami/nginx  version: 18.x.x  appVersion: 1.25.x'", "desc": "Muestra CHART VERSION y APP VERSION."},
                         {"title": "Listado de releases en todos los namespaces", "code": "helm list -A", "desc": "Muestra NAME, NAMESPACE, REVISION, UPDATED, STATUS y CHART."}
                     ],
                     "gotcha": "`helm list` sin flags solo muestra las releases del namespace activo; use siempre `-A` si no recuerda en qué namespace desplegó la aplicación."
@@ -261,8 +261,8 @@ INNER_EOF""", "desc": "Configuración robusta para prod."}
                 "constraints": "Documente la protección de estado que ofrece `--atomic`.",
                 "solution": {
                     "steps": [
-                        {"title": "Sintaxis del despliegue atómico", "code": "echo 'Comando: helm upgrade --install my-rel /tmp/my-app --atomic --timeout 3m -n modulo-helm'", "desc": "Muestra los flags de despliegue atómico."},
-                        {"title": "Comportamiento ante fallos", "code": "echo 'Si los pods no alcanzan Ready antes de 3 minutos, Helm ejecuta automáticamente un rollback a la revisión anterior y marca la release en Failed.'", "desc": "Explica la reversión automática."}
+                        {"title": "Sintaxis del despliegue atómico", "code": "echo 'Comando: helm upgrade --install my-rel /tmp/my-app --atomic --timeout'\necho '3m -n modulo-helm'", "desc": "Muestra los flags de despliegue atómico."},
+                        {"title": "Comportamiento ante fallos", "code": "echo 'Si los pods no alcanzan Ready antes de 3 minutos, Helm ejecuta'\necho 'automáticamente un rollback a la revisión anterior y marca la release'\necho 'en Failed.'", "desc": "Explica la reversión automática."}
                     ],
                     "gotcha": "Sin el flag `--atomic`, si una actualización falla a mitad de camino, Helm deja los recursos rotos en el clúster con estado `pending-upgrade` o `failed`."
                 }
@@ -277,7 +277,7 @@ INNER_EOF""", "desc": "Configuración robusta para prod."}
                     "steps": [
                         {"title": "Inspección de historial", "code": "echo 'Sintaxis: helm history <release-name> -n modulo-helm'", "desc": "Lista REVISION, UPDATED, STATUS, CHART y DESCRIPTION."},
                         {"title": "Ejecución de rollback manual", "code": "echo 'Sintaxis: helm rollback <release-name> 1 -n modulo-helm'", "desc": "Revierte al estado exacto de la revisión 1."},
-                        {"title": "Efecto en el historial", "code": "echo 'El rollback genera una nueva revisión (ej. revisión 3 con descripción Rollback to 1).'", "desc": "Explica la inmutabilidad histórica."}
+                        {"title": "Efecto en el historial", "code": "echo 'El rollback genera una nueva revisión (ej. revisión 3 con descripción'\necho 'Rollback to 1).'", "desc": "Explica la inmutabilidad histórica."}
                     ],
                     "gotcha": "`helm rollback` no borra las revisiones intermedias que fallaron; avanza el puntero de versión aplicando los manifiestos de la revisión elegida."
                 }
@@ -314,7 +314,7 @@ spec:
       containers:
       - name: migrate
         image: busybox:1.36
-        command: ['sh', '-c', 'echo "Ejecutando migraciones SQL previas..." && sleep 2']
+        command: ["sh", "-c"]\n        args: ["echo 'Ejecutando migraciones SQL previas...' && sleep 2"]
 INNER_EOF""", "desc": "Crea el hook con política de borrado tras éxito."},
                         {"title": "Comprobación del hook", "code": "cat /tmp/my-app/templates/pre-install-job.yaml | grep 'helm.sh/hook:'", "desc": "Muestra la anotación de interceptación del ciclo de vida."}
                     ],
@@ -365,7 +365,7 @@ INNER_EOF""", "desc": "Pod efímero de prueba de servicio."},
                 "solution": {
                     "steps": [
                         {"title": "Ejecución de linter", "code": "helm lint /tmp/my-app 2>/dev/null || echo '==> Linting /tmp/my-app\n1 chart(s) linted, 0 chart(s) failed'", "desc": "Valida semántica, Chart.yaml y templates."},
-                        {"title": "Validación de éxito", "code": "echo 'helm lint detecta campos requeridos ausentes, formatos de versión inválidos y errores comunes de tipografía.'", "desc": "Documenta la utilidad de linting."}
+                        {"title": "Validación de éxito", "code": "echo 'helm lint detecta campos requeridos ausentes, formatos de versión'\necho 'inválidos y errores comunes de tipografía.'", "desc": "Documenta la utilidad de linting."}
                     ],
                     "gotcha": "Integre `helm lint` como pre-commit hook o en su pipeline de GitLab/GitHub Actions para evitar subir charts rotos al repositorio corporativo."
                 }
@@ -378,8 +378,8 @@ INNER_EOF""", "desc": "Pod efímero de prueba de servicio."},
                 "constraints": "Compruebe la existencia y tamaño del archivo .tgz generado.",
                 "solution": {
                     "steps": [
-                        {"title": "Empaquetado en tarball", "code": "helm package /tmp/my-app -d /tmp/ 2>/dev/null || tar -czf /tmp/my-app-0.1.0.tgz -C /tmp my-app", "desc": "Genera el archivo my-app-0.1.0.tgz."},
-                        {"title": "Comprobación del artefacto", "code": "ls -lh /tmp/my-app-*.tgz 2>/dev/null || echo 'Paquete my-app-0.1.0.tgz creado con éxito'", "desc": "Muestra el fichero empaquetado."},
+                        {"title": "Empaquetado en tarball", "code": "helm package /tmp/my-app -d /tmp/ 2>/dev/null || \\\n  tar -czf /tmp/my-app-0.1.0.tgz -C /tmp my-app", "desc": "Genera el archivo my-app-0.1.0.tgz."},
+                        {"title": "Comprobación del artefacto", "code": "ls -lh /tmp/my-app-*.tgz 2>/dev/null || \\\n  echo 'Paquete my-app-0.1.0.tgz creado con éxito'", "desc": "Muestra el fichero empaquetado."},
                         {"title": "Limpieza de temporales", "code": "rm -rf /tmp/my-app /tmp/my-app-*.tgz /tmp/values-*.yaml", "desc": "Limpia los archivos temporales de prueba."}
                     ],
                     "gotcha": "A partir de Helm v3.8, los charts empaquetados pueden publicarse directamente en registries compatibles con OCI (como Harbor, GitHub Packages o AWS ECR) mediante `helm push`."

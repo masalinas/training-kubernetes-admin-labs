@@ -27,7 +27,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del namespace",
-                            "code": "kubectl create namespace modulo-seguridad --dry-run=client -o yaml | kubectl apply -f -",
+                            "code": "kubectl create namespace modulo-seguridad --dry-run=client -o yaml | \\\n  kubectl apply -f -",
                             "desc": "Crea el namespace.",
                         },
                         {
@@ -50,12 +50,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Consulta de plugins de admisión",
-                            "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o jsonpath='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}' | grep -E 'enable-admission-plugins|admission-control'",
+                            "code": "JP='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}'\nkubectl get pod -n kube-system -l component=kube-apiserver \\\n-o jsonpath=\"$JP\" | \\\n  grep -E 'enable-admission-plugins|admission-control'",
                             "desc": "Muestra NodeRestriction, ServiceAccount, etc.",
                         },
                         {
                             "title": "Verificación de NodeRestriction",
-                            "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o yaml | grep NodeRestriction",
+                            "code": "kubectl get pod -n kube-system -l component=kube-apiserver -o yaml | \\\n  grep NodeRestriction",
                             "desc": "Confirma que los kubelets no pueden modificar objetos fuera de su nodo.",
                         },
                     ],
@@ -81,12 +81,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Comprobación de permisos de socket",
-                            "code": "ls -l /run/containerd/containerd.sock 2>/dev/null || ls -l /var/run/docker.sock 2>/dev/null || echo 'Socket no accesible directamente'",
+                            "code": "ls -l /run/containerd/containerd.sock 2>/dev/null || \\\nls -l /var/run/docker.sock 2>/dev/null || \\\n  echo 'Socket no accesible directamente'",
                             "desc": "El socket debe pertenecer a root con permisos 660.",
                         },
                         {
                             "title": "Verificación de acceso sin root",
-                            "code": "test -w /run/containerd/containerd.sock 2>/dev/null && echo 'ALERTA: Socket con permisos excesivos' || echo 'Seguridad de runtime correcta'",
+                            "code": "test -w /run/containerd/containerd.sock 2>/dev/null && \\\n  echo 'ALERTA: Socket con permisos excesivos' || \\\n    echo 'Seguridad de runtime correcta'",
                             "desc": "Confirma que un usuario estándar no puede comunicarse con el socket.",
                         },
                     ],
@@ -104,12 +104,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Estado de AppArmor",
-                            "code": "cat /sys/module/apparmor/parameters/enabled 2>/dev/null || echo 'AppArmor no soportado en esta distribución'",
+                            "code": "cat /sys/module/apparmor/parameters/enabled 2>/dev/null || \\\n  echo 'AppArmor no soportado en esta distribución'",
                             "desc": "Muestra 'Y' en distribuciones basadas en Debian/Ubuntu.",
                         },
                         {
                             "title": "Comprobación de Seccomp por defecto",
-                            "code": "kubectl get cm -n kube-system kubelet-config -o yaml 2>/dev/null | grep -i seccomp || echo 'Seccomp gestionado por flags del nodo'",
+                            "code": "kubectl get cm -n kube-system kubelet-config -o yaml 2>/dev/null | \\\n  grep -i seccomp ||\n  echo 'Seccomp gestionado por flags del nodo'",
                             "desc": "A partir de v1.27 SeccompDefault es true por defecto.",
                         },
                     ],
@@ -140,7 +140,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de ausencia de secretos estáticos",
-                            "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o yaml | grep secrets:",
+                            "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o yaml | \\\n  grep secrets:",
                             "desc": "Demuestra que secrets es nulo (BoundServiceAccountTokenVolume activo).",
                         },
                     ],
@@ -158,12 +158,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Parcheo de automount",
-                            "code": "kubectl patch serviceaccount sa-app-backend -n modulo-seguridad -p '{\"automountServiceAccountToken\":false}'",
+                            "code": "PATCH='{\"automountServiceAccountToken\":false}'\nkubectl patch serviceaccount sa-app-backend -n modulo-seguridad -p \"$PATCH\"",
                             "desc": "Inhabilita la inyección del token.",
                         },
                         {
                             "title": "Validación de la directiva",
-                            "code": "kubectl get serviceaccount sa-app-backend -n modulo-seguridad -o jsonpath='{.automountServiceAccountToken}'",
+                            "code": "JP='{.automountServiceAccountToken}'\nkubectl get serviceaccount sa-app-backend -n \\\nmodulo-seguridad -o jsonpath=\"$JP\"",
                             "desc": "Debe devolver 'false'.",
                         },
                     ],
@@ -189,7 +189,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación imperativa del Role",
-                            "code": "kubectl create role role-workload-reader --verb=get,list,watch --resource=pods,deployments,services -n modulo-seguridad",
+                            "code": "kubectl create role role-workload-reader --verb=get,list,watch \\\n--resource=pods,deployments,services -n modulo-seguridad",
                             "desc": "Crea la regla de acceso RBAC.",
                         },
                         {
@@ -212,7 +212,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del RoleBinding",
-                            "code": "kubectl create rolebinding rb-backend-reader --role=role-workload-reader --serviceaccount=modulo-seguridad:sa-app-backend -n modulo-seguridad",
+                            "code": "kubectl create rolebinding rb-backend-reader --role=role-workload-reader \\\n--serviceaccount=modulo-seguridad:sa-app-backend -n modulo-seguridad",
                             "desc": "Crea el vínculo de autorización.",
                         },
                         {
@@ -243,7 +243,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del ClusterRole",
-                            "code": "kubectl create clusterrole cr-node-reader --verb=get,list,watch --resource=nodes",
+                            "code": "kubectl create clusterrole cr-node-reader --verb=get,list,watch \\\n  --resource=nodes",
                             "desc": "Crea la regla global.",
                         },
                         {
@@ -266,7 +266,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del ClusterRoleBinding",
-                            "code": "kubectl create clusterrolebinding crb-node-inspector --clusterrole=cr-node-reader --serviceaccount=modulo-seguridad:sa-app-backend",
+                            "code": "kubectl create clusterrolebinding crb-node-inspector \\\n  --clusterrole=cr-node-reader \\\n  --serviceaccount=modulo-seguridad:sa-app-backend",
                             "desc": "Aplica el permiso en todo el clúster.",
                         },
                         {
@@ -276,7 +276,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Limpieza",
-                            "code": "kubectl delete clusterrolebinding crb-node-inspector && kubectl delete clusterrole cr-node-reader",
+                            "code": "kubectl delete clusterrolebinding crb-node-inspector && \\\n  kubectl delete clusterrole cr-node-reader",
                             "desc": "Elimina los recursos globales para evitar fugas de privilegios.",
                         },
                     ],
@@ -307,7 +307,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de la terna RBAC",
-                            "code": "kubectl get sa,role,rolebinding -n modulo-seguridad -l app.kubernetes.io/managed-by!=helm",
+                            "code": "kubectl get sa,role,rolebinding -n modulo-seguridad -l \\\n  app.kubernetes.io/managed-by!=helm",
                             "desc": "Muestra sa-deployer, role-deployer y rb-deployer activos.",
                         },
                     ],
@@ -356,12 +356,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Comprobación de permiso de lectura",
-                            "code": "kubectl auth can-i get pods -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-app-backend",
+                            "code": "kubectl auth can-i get pods -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-app-backend",
                             "desc": "Debe devolver 'yes'.",
                         },
                         {
                             "title": "Comprobación de permiso denegado",
-                            "code": "kubectl auth can-i delete pods -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-app-backend",
+                            "code": "kubectl auth can-i delete pods -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-app-backend",
                             "desc": "Debe devolver 'no'.",
                         },
                     ],
@@ -379,12 +379,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Listado de matriz de permisos",
-                            "code": "kubectl auth can-i --list -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-deployer",
+                            "code": "kubectl auth can-i --list -n modulo-seguridad \\\n  --as=system:serviceaccount:modulo-seguridad:sa-deployer",
                             "desc": "Muestra RESOURCES, NON-RESOURCE URLS, RESOURCE NAMES y VERBS.",
                         },
                         {
                             "title": "Filtrado de recursos específicos",
-                            "code": "kubectl auth can-i --list -n modulo-seguridad --as=system:serviceaccount:modulo-seguridad:sa-deployer | grep -E 'deployments'",
+                            "code": "kubectl auth can-i --list -n modulo-seguridad \\\n--as=system:serviceaccount:modulo-seguridad:sa-deployer | \\\n  grep -E 'deployments'",
                             "desc": "Confirma la presencia de deployments/scale.",
                         },
                     ],
@@ -433,17 +433,17 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Despliegue del pod receptor",
-                            "code": "kubectl run nginx-isolated --image=nginx:alpine -n modulo-seguridad -l app=isolated --restart=Never",
+                            "code": "kubectl run nginx-isolated --image=nginx:alpine -n modulo-seguridad -l \\\napp=isolated --restart=Never",
                             "desc": "Crea el pod.",
                         },
                         {
                             "title": "Obtención de IP",
-                            "code": "IP=$(kubectl get pod nginx-isolated -n modulo-seguridad -o jsonpath='{.status.podIP}')",
+                            "code": "IP=$(kubectl get pod nginx-isolated -n modulo-seguridad -o \\ \\\n    jsonpath='{.status.podIP}')",
                             "desc": "Guarda la IP del pod.",
                         },
                         {
                             "title": "Test de bloqueo (timeout esperado)",
-                            "code": "kubectl run net-probe --rm -it -n modulo-seguridad --image=curlimages/curl --restart=Never -- curl -m 3 http://$IP 2>&1 || echo 'Tráfico bloqueado exitosamente por Default Deny'",
+                            "code": "kubectl run net-probe --rm -it -n modulo-seguridad \\\n--image=curlimages/curl --restart=Never \\\n  -- curl -m 3 http://$IP 2>&1 || \\\n  echo 'Tráfico bloqueado exitosamente por Default Deny'",
                             "desc": "Verifica el rechazo de paquetes por la NetworkPolicy.",
                         },
                     ],
@@ -523,7 +523,7 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Etiquetado de admisión PSS",
-                            "code": "kubectl label namespace modulo-seguridad pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=latest pod-security.kubernetes.io/warn=restricted --overwrite",
+                            "code": "kubectl label namespace modulo-seguridad \\\n  pod-security.kubernetes.io/enforce=restricted \\\n  pod-security.kubernetes.io/enforce-version=latest \\\npod-security.kubernetes.io/warn=restricted --overwrite",
                             "desc": "Aplica el perfil de seguridad Restricted.",
                         },
                         {
@@ -546,12 +546,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Intento de despliegue no endurecido",
-                            "code": "kubectl run insecure-pod --image=nginx:alpine -n modulo-seguridad --restart=Never 2>&1 | grep -E 'violates PodSecurity|allowPrivilegeEscalation|runAsNonRoot'",
+                            "code": "kubectl run insecure-pod --image=nginx:alpine -n \\\nmodulo-seguridad --restart=Never 2>&1 | \\\n  grep -E 'violates PodSecurity|allowPrivilegeEscalation|runAsNonRoot'",
                             "desc": "Muestra el rechazo inmediato por el Admission Controller.",
                         },
                         {
                             "title": "Análisis de requisitos",
-                            "code": "echo 'Restricted exige: runAsNonRoot: true, allowPrivilegeEscalation: false, seccompProfile, drop ALL capabilities'",
+                            "code": "echo 'Restricted exige: runAsNonRoot: true, false,'\necho '  allowPrivilegeEscalation:'\necho 'seccompProfile, drop ALL capabilities'",
                             "desc": "Resumen de requisitos exigidos.",
                         },
                     ],
@@ -605,7 +605,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Prueba de escritura en filesystem de solo lectura",
-                            "code": "kubectl exec -it hardened-pod -n modulo-seguridad -- touch /test.txt 2>&1 || echo 'Lectura exclusiva respetada: Read-only file system'",
+                            "code": "kubectl exec -it hardened-pod -n modulo-seguridad \\\n  -- touch /test.txt 2>&1 || \\\n  echo 'Lectura exclusiva respetada: Read-only file system'",
                             "desc": "Demuestra la imposibilidad de escribir en el sistema de archivos base.",
                         },
                     ],
@@ -631,12 +631,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Creación del secreto",
-                            "code": "kubectl create secret generic db-credentials --from-literal=password='SuperClave2024!' -n modulo-seguridad",
+                            "code": "kubectl create secret generic db-credentials \\\n--from-literal=password='SuperClave2024!' -n modulo-seguridad",
                             "desc": "Crea el secreto en etcd.",
                         },
                         {
                             "title": "Extracción en base64",
-                            "code": "B64_VAL=$(kubectl get secret db-credentials -n modulo-seguridad -o jsonpath='{.data.password}') && echo \"Base64: $B64_VAL\"",
+                            "code": "B64_VAL=$(kubectl get secret db-credentials -n modulo-seguridad \\\n  -o jsonpath='{.data.password}') && \\\n  echo \"Base64: $B64_VAL\"",
                             "desc": "Muestra la cadena codificada.",
                         },
                         {
@@ -664,7 +664,7 @@ SLIDES_DATA = [
                         },
                         {
                             "title": "Comprobación de lectura y permisos",
-                            "code": "kubectl exec -it secret-reader -n modulo-seguridad -- ls -l /etc/secrets/password",
+                            "code": "kubectl exec -it secret-reader -n modulo-seguridad -- ls -l \\\n  /etc/secrets/password",
                             "desc": "Muestra permisos -r-------- (0400).",
                         },
                     ],
@@ -690,12 +690,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Búsqueda de CRDs de ESO",
-                            "code": "kubectl get crd | grep external-secrets.io || echo 'CRDs de ESO no instaladas en este clúster'",
+                            "code": "kubectl get crd | grep external-secrets.io || \\\n  echo 'CRDs de ESO no instaladas en este clúster'",
                             "desc": "Muestra los recursos de sincronización de secretos.",
                         },
                         {
                             "title": "Inspección de operadores de secretos",
-                            "code": "kubectl get pods -A | grep -iE 'external-secrets|vault' || echo 'Operador no activo en este clúster'",
+                            "code": "kubectl get pods -A | grep -iE 'external-secrets|vault' || \\\n  echo 'Operador no activo en este clúster'",
                             "desc": "Localiza los controladores de gestión externa.",
                         },
                     ],
@@ -713,12 +713,12 @@ SLIDES_DATA = [
                     "steps": [
                         {
                             "title": "Eliminación de recursos del namespace",
-                            "code": "kubectl delete all --all -n modulo-seguridad && kubectl delete secret,role,rolebinding --all -n modulo-seguridad",
+                            "code": "kubectl delete all --all -n modulo-seguridad && \\\n  kubectl delete secret,role,rolebinding --all -n modulo-seguridad",
                             "desc": "Limpia los objetos creados.",
                         },
                         {
                             "title": "Restauración de etiquetas del namespace",
-                            "code": "kubectl label ns modulo-seguridad pod-security.kubernetes.io/enforce- pod-security.kubernetes.io/warn-",
+                            "code": "kubectl label ns modulo-seguridad pod-security.kubernetes.io/enforce- \\\n  pod-security.kubernetes.io/warn-",
                             "desc": "Elimina las etiquetas PSS restrictivas.",
                         },
                     ],

@@ -58,7 +58,7 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Filtrado por selector de control plane", "code": "kubectl get pods -n kube-system -l tier=control-plane -o wide", "desc": "Muestra kube-apiserver, kube-controller-manager, kube-scheduler y etcd."},
-                        {"title": "Verificación de manifiestos estáticos", "code": "ls -l /etc/kubernetes/manifests/ 2>/dev/null || echo 'Revisar nodo master/control-plane'", "desc": "En clústeres Kubeadm, los pods estáticos se definen en ficheros YAML en dicho directorio."}
+                        {"title": "Verificación de manifiestos estáticos", "code": "ls -l /etc/kubernetes/manifests/ 2>/dev/null || \\\n  echo 'Revisar nodo master/control-plane'", "desc": "En clústeres Kubeadm, los pods estáticos se definen en ficheros YAML en dicho directorio."}
                     ],
                     "gotcha": "Los pods del control plane gestionados como Static Pods son vigilados directamente por el kubelet local del master, no por un Deployment."
                 }
@@ -72,9 +72,9 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Consulta de taints en nodos", "code": "kubectl get nodes -o custom-columns=NODE:.metadata.name,TAINTS:.spec.taints", "desc": "Muestra los taints aplicados a cada nodo."},
-                        {"title": "Filtrado del taint de control plane", "code": "JP='{.items[*].spec.taints[?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'\nkubectl get nodes -o jsonpath=\"$JP\"", "desc": "Debe devolver 'NoSchedule' en un clúster multinodo estándar."}
+                        {"title": "Filtrado del taint de control plane", "code": "JP='{.items[*].spec.taints['\nJP+='?(@.key==\"node-role.kubernetes.io/control-plane\")].effect}'\nkubectl get nodes -o jsonpath=\"$JP\"", "desc": "Devuelve 'NoSchedule' en el nodo master; el worker permanece sin taints."}
                     ],
-                    "gotcha": "En clústeres mononodo de desarrollo (como Minikube), este taint se elimina para permitir ejecutar workloads de usuario en el único nodo."
+                    "gotcha": "En un clúster de dos nodos desplegado con kubeadm, el nodo master/control-plane mantiene el taint `node-role.kubernetes.io/control-plane:NoSchedule` para evitar que cargas comunes compitan por recursos con los componentes críticos del plano de control."
                 }
             }
         ]
@@ -94,7 +94,7 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Consulta y ordenación de eventos", "code": "kubectl get events -n kube-system --sort-by='.metadata.creationTimestamp'", "desc": "Lista cronológica de eventos del plano de control."},
-                        {"title": "Filtrado de emisores", "code": "COLS='TIMESTAMP:.metadata.creationTimestamp,SOURCE:.source.component,MESSAGE:.message'\nkubectl get events -n kube-system -o custom-columns=\"$COLS\" | tail -n 10", "desc": "Muestra el componente que originó el evento."}
+                        {"title": "Filtrado de emisores", "code": "COLS='TIMESTAMP:.metadata.creationTimestamp,'\nCOLS+='SOURCE:.source.component,MESSAGE:.message'\nkubectl get events -n kube-system -o custom-columns=\"$COLS\" | tail -n 10", "desc": "Muestra el componente que originó el evento."}
                     ],
                     "gotcha": "Los eventos de Kubernetes se almacenan en etcd con un TTL por defecto de solo 1 hora para evitar la saturación de la base de datos."
                 }
@@ -108,7 +108,7 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Listado de Leases de nodos", "code": "kubectl get leases -n kube-node-lease", "desc": "Muestra HOLDER, AGE y RENEW TIME de cada nodo."},
-                        {"title": "Detalle del Lease", "code": "kubectl get lease -n kube-node-lease -o yaml | grep -E 'renewTime|leaseDurationSeconds'", "desc": "Muestra que el leaseDurationSeconds es habitualmente 40s y se renueva cada 10s."}
+                        {"title": "Detalle del Lease", "code": "kubectl get lease -n kube-node-lease -o yaml | \\\n  grep -E 'renewTime|leaseDurationSeconds'", "desc": "Muestra que el leaseDurationSeconds es habitualmente 40s y se renueva cada 10s."}
                     ],
                     "gotcha": "El uso de `kube-node-lease` redujo drásticamente la carga de escritura en etcd respecto a versiones antiguas donde se actualizaba el objeto Node completo."
                 }
@@ -129,8 +129,8 @@ def build_m01(slides):
                 "constraints": "Utilice `kubectl get pod -n kube-system` filtrando con `jsonpath` o `grep`.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta de argumentos del contenedor etcd", "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].command}'", "desc": "Muestra todos los flags de ejecución de etcd."},
-                        {"title": "Extracción de rutas clave", "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{range .items[0].spec.containers[0].command[*]}{.}{\"\\n\"}{end}' | grep -E 'data-dir|cert-file|key-file'", "desc": "Verifica data-dir=/var/lib/etcd y certificados TLS."}
+                        {"title": "Consulta de argumentos del contenedor etcd", "code": "JP='{.items[0].spec.containers[0].command}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"", "desc": "Muestra todos los flags de ejecución de etcd."},
+                        {"title": "Extracción de rutas clave", "code": "JP='{range .items[0].spec.containers[0].command[*]}{@}{\"\\n\"}{end}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\" | \\\n  grep -E 'data-dir|cert-file|key-file'", "desc": "Verifica data-dir=/var/lib/etcd y certificados TLS."}
                     ],
                     "gotcha": "etcd nunca debe comunicarse sin TLS mutual (mTLS); el kube-apiserver se autentica mediante certificados específicos para lectura y escritura."
                 }
@@ -143,8 +143,8 @@ def build_m01(slides):
                 "constraints": "No requiere entrar al contenedor ni usar el binario etcdctl externo.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta de la sonda de salud", "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].livenessProbe}'", "desc": "Muestra la consulta HTTPGet al puerto 2381 en /health."},
-                        {"title": "Verificación de métricas en puerto 2381", "code": "kubectl get pod -n kube-system -l component=etcd -o jsonpath='{.items[0].spec.containers[0].ports}'", "desc": "El puerto 2381 está reservado para métricas y salud sin cifrar internamente."}
+                        {"title": "Consulta de la sonda de salud", "code": "JP='{.items[0].spec.containers[0].livenessProbe}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"", "desc": "Muestra la consulta HTTPGet al puerto 2381 en /health."},
+                        {"title": "Verificación de métricas en puerto 2381", "code": "JP='{.items[0].spec.containers[0].ports}'\nkubectl get pod -n kube-system -l component=etcd -o jsonpath=\"$JP\"", "desc": "El puerto 2381 está reservado para métricas y salud sin cifrar internamente."}
                     ],
                     "gotcha": "El puerto cliente de etcd para el apiserver es 2379 (con mTLS), mientras que el puerto 2380 es para la comunicación entre peers del cluster Raft."
                 }
@@ -179,8 +179,8 @@ def build_m01(slides):
                 "constraints": "Identifique la cadencia de rotación automática de certificados.",
                 "solution": {
                     "steps": [
-                        {"title": "Consulta del ConfigMap de Kubelet", "code": "kubectl get cm -n kube-system -l app.kubernetes.io/part-of=kubeadm -o name | grep kubelet", "desc": "Localiza el ConfigMap con la configuración de arranque de Kubelet."},
-                        {"title": "Extracción de configuración", "code": "kubectl get cm kubelet-config -n kube-system -o yaml | grep -E 'rotateCertificates|cgroupDriver'", "desc": "Verifica que rotateCertificates es true y cgroupDriver es systemd."}
+                        {"title": "Consulta del ConfigMap de Kubelet", "code": "kubectl get cm -n kube-system -o name | grep kubelet", "desc": "Localiza el ConfigMap con la configuración de arranque de Kubelet."},
+                        {"title": "Extracción de configuración", "code": "kubectl get cm kubelet-config -n kube-system -o yaml | \\\n  grep -E 'rotateCertificates|cgroupDriver'", "desc": "Verifica que rotateCertificates es true y cgroupDriver es systemd."}
                     ],
                     "gotcha": "En Kubernetes moderno es obligatorio que containerd y kubelet utilicen el mismo gestor de cgroups (`systemd`), de lo contrario el nodo entrará en NotReady."
                 }
@@ -197,14 +197,14 @@ def build_m01(slides):
                 "id": "ex-010-1", "number": "10.1",
                 "title": "Trazabilidad de peticiones HTTP con nivel de log v=8",
                 "objective": "Observar el flujo HTTP REST real que envía kubectl al kube-apiserver.",
-                "statement": "Ejecute un comando `kubectl run` en modo simulado (`--dry-run=client`) con nivel de detalle `-v=8` e inspeccione la cabecera HTTP de autorización y el payload JSON transmitido.",
-                "constraints": "No debe crear ningún recurso en el clúster.",
+                "statement": "Ejecute un comando `kubectl run` en modo simulado en servidor (`--dry-run=server`) con nivel de detalle `-v=8` e inspeccione la cabecera HTTP de autorización y el payload JSON transmitido.",
+                "constraints": "No debe persistir ningún recurso en el clúster.",
                 "solution": {
                     "steps": [
-                        {"title": "Ejecución con traza HTTP", "code": "kubectl run nginx-trace --image=nginx:alpine --dry-run=client -o yaml -v=8", "desc": "Muestra llamadas GET y POST, cabeceras Authorization: Bearer y respuesta."},
-                        {"title": "Filtrado de la petición", "code": "kubectl run nginx-trace --image=nginx:alpine --dry-run=client -v=8 2>&1 | grep -E 'Request Headers|Body:'", "desc": "Aísla el payload JSON que viaja por TLS hacia el apiserver."}
+                        {"title": "Ejecución con traza HTTP en servidor", "code": "kubectl run nginx-trace --image=nginx:alpine \\\n  --dry-run=server -v=8", "desc": "Envía la petición HTTP POST real al apiserver sin persistirla en etcd, mostrando cabeceras y respuesta."},
+                        {"title": "Filtrado de la petición", "code": "kubectl run nginx-trace --image=nginx:alpine \\\n  --dry-run=server -v=8 2>&1 | \\\n  grep -E 'Request Headers|Body:'", "desc": "Aísla el payload JSON que viaja por TLS hacia el apiserver."}
                     ],
-                    "gotcha": "El nivel `-v=8` imprime tokens Bearer en claro en la terminal; nunca debe compartirse esa salida públicamente en entornos productivos."
+                    "gotcha": "`--dry-run=server` envía la petición HTTP real al kube-apiserver (autenticación, autorización y admission plugins) sin persistirla en etcd. El nivel `-v=8` expone tokens Bearer en claro en la terminal."
                 }
             },
             {
@@ -216,7 +216,7 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Creación del pod", "code": "kubectl run flow-test --image=busybox --restart=Never -- sleep 3600", "desc": "Crea el pod y lo envía al apiserver."},
-                        {"title": "Inspección del evento Scheduled", "code": "kubectl describe pod flow-test | grep -A 2 -E '^Events:'", "desc": "Muestra 'Successfully assigned default/flow-test to <node>' firmado por default-scheduler."},
+                        {"title": "Inspección del evento Scheduled", "code": "kubectl describe pod flow-test | grep -A 10 -E '^Events:'", "desc": "Muestra 'Successfully assigned default/flow-test to <node>' firmado por default-scheduler."},
                         {"title": "Limpieza del pod", "code": "kubectl delete pod flow-test --now", "desc": "Elimina el pod de prueba inmediatamente."}
                     ],
                     "gotcha": "Hasta que el scheduler no escribe el campo `nodeName` mediante una sub-recurso de binding, el kubelet del nodo ignora la existencia del pod."
@@ -238,10 +238,10 @@ def build_m01(slides):
                 "constraints": "Identifique el tipo de CNI instalado (ej. Calico, Flannel, Kindnet, Cilium).",
                 "solution": {
                     "steps": [
-                        {"title": "Detección del DaemonSet de CNI", "code": "kubectl get ds -n kube-system | grep -E 'calico|flannel|kindnet|cilium|weave'", "desc": "Identifica qué agente CNI corre en cada nodo."},
-                        {"title": "Inspección de configuración CNI", "code": "kubectl get configmap -n kube-system -o name | grep -E 'cni|flannel|calico'", "desc": "Muestra los ConfigMaps con los parámetros de red y máscaras CIDR."}
+                        {"title": "Detección del DaemonSet de Flannel", "code": "kubectl get ds -n kube-flannel", "desc": "Muestra el DaemonSet kube-flannel-ds activo en los dos nodos del clúster."},
+                        {"title": "Inspección de configuración CNI", "code": "kubectl get cm -n kube-flannel", "desc": "Muestra el ConfigMap kube-flannel-cfg con los parámetros de red y subred."}
                     ],
-                    "gotcha": "Si no existe ningún archivo de configuración en `/etc/cni/net.d/`, el kubelet se mantendrá en estado `NotReady` con el mensaje 'NetworkPluginNotReady'."
+                    "gotcha": "Flannel instala su DaemonSet en el namespace dedicado `kube-flannel` y escribe la configuración en `/etc/cni/net.d/10-flannel.conflist` en cada nodo Ubuntu 22.04 del clúster."
                 }
             },
             {
@@ -253,8 +253,8 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Despliegue del pod receptor", "code": "kubectl run target-cni --image=nginx:alpine --restart=Never", "desc": "Crea el servidor web receptor."},
-                        {"title": "Obtención de IP del receptor", "code": "TARGET_IP=$(kubectl get pod target-cni -o jsonpath='{.status.podIP}') && echo $TARGET_IP", "desc": "Extrae la IP asignada por el CNI."},
-                        {"title": "Test de conectividad directa", "code": "kubectl run tester-cni --rm -it --image=curlimages/curl --restart=Never -- curl -s -m 5 http://$TARGET_IP", "desc": "Verifica que el pod cliente puede alcanzar al receptor directamente."},
+                        {"title": "Obtención de IP del receptor", "code": "TARGET_IP=$(kubectl get pod target-cni -o jsonpath='{.status.podIP}') && \\\n  echo $TARGET_IP", "desc": "Extrae la IP asignada por el CNI."},
+                        {"title": "Test de conectividad directa", "code": "kubectl run tester-cni --rm -it --image=curlimages/curl --restart=Never \\\n-- curl -s -m 5 http://$TARGET_IP", "desc": "Verifica que el pod cliente puede alcanzar al receptor directamente."},
                         {"title": "Limpieza", "code": "kubectl delete pod target-cni --now", "desc": "Elimina el pod receptor."}
                     ],
                     "gotcha": "Si la prueba falla entre nodos distintos pero funciona en el mismo nodo, verifique que los puertos de encapsulación VXLAN (puerto UDP 8472 o 4789) no estén bloqueados por el firewall."
@@ -276,7 +276,7 @@ def build_m01(slides):
                 "constraints": "Utilice `kubectl get nodes` con salida personalizada o jsonpath.",
                 "solution": {
                     "steps": [
-                        {"title": "Extracción de rangos PodCIDR", "code": "kubectl get nodes -o custom-columns=NODE:.metadata.name,POD_CIDR:.spec.podCIDR,POD_CIDRS:.spec.podCIDRs", "desc": "Lista la subred (típicamente /24) entregada a cada nodo."},
+                        {"title": "Extracción de rangos PodCIDR", "code": "COLS='NODE:.metadata.name,POD_CIDR:.spec.podCIDR,POD_CIDRS:.spec.podCIDRs'\nkubectl get nodes -o custom-columns=\"$COLS\"", "desc": "Lista la subred (típicamente /24) entregada a cada nodo."},
                         {"title": "Comprobación de solapamiento", "code": "kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'", "desc": "Verifica que no existen subredes duplicadas entre nodos."}
                     ],
                     "gotcha": "Si dos nodos reciben el mismo podCIDR debido a un fallo en el controlador de nodos, se producirán caídas de red masivas por conflicto de IP."
@@ -290,10 +290,10 @@ def build_m01(slides):
                 "constraints": "Liste las definiciones de recursos personalizadas instaladas en el clúster.",
                 "solution": {
                     "steps": [
-                        {"title": "Búsqueda de CRDs de políticas", "code": "kubectl get crd | grep -E 'networkpolicies|calico|cilium'", "desc": "Muestra si hay controladores avanzados de políticas."},
-                        {"title": "Inspección del DaemonSet de CNI", "code": "kubectl get pods -n kube-system -o wide | grep -E 'calico-node|cilium|kube-flannel'", "desc": "Identifica los agentes de filtrado desplegados."}
+                        {"title": "Búsqueda de CRDs de políticas", "code": "kubectl get crd | grep -E 'networkpolicies|calico|cilium' || \\\n  echo 'Sin CRDs de políticas avanzadas (esperado con Flannel)'", "desc": "Muestra si hay controladores avanzados de políticas."},
+                        {"title": "Inspección de pods de Flannel", "code": "kubectl get pods -n kube-flannel -o wide", "desc": "Muestra los pods de Flannel activos en el nodo master y en el worker."}
                     ],
-                    "gotcha": "Flannel por sí solo solo proporciona overlay L3 básico sin soporte de NetworkPolicy; en entornos de producción que requieran Zero-Trust se debe optar por Calico o Cilium."
+                    "gotcha": "Flannel proporciona conectividad overlay VXLAN básica pero no implementa filtrado de `NetworkPolicy`. Las NetworkPolicies creadas se persistirán en etcd pero no aislarán tráfico sin un controlador como Calico o Cilium."
                 }
             }
         ]
@@ -348,7 +348,7 @@ def build_m01(slides):
                 "constraints": "Utilice `kubectl get cm` con formato YAML.",
                 "solution": {
                     "steps": [
-                        {"title": "Lectura de kubeadm-config", "code": "kubectl get cm kubeadm-config -n kube-system -o yaml | grep -E 'podSubnet|kubernetesVersion|dns'", "desc": "Muestra los parámetros declarativos de la instalación."},
+                        {"title": "Lectura de kubeadm-config", "code": "kubectl get cm kubeadm-config -n kube-system -o yaml | \\\n  grep -E 'podSubnet|kubernetesVersion|dns'", "desc": "Muestra los parámetros declarativos de la instalación."},
                         {"title": "Inspección de cluster-info público", "code": "kubectl get cm cluster-info -n kube-public -o yaml", "desc": "ConfigMap público que usan los nodos worker durante el join para obtener el CA cert hash."}
                     ],
                     "gotcha": "El ConfigMap en `kube-public` es uno de los pocos recursos accesibles por usuarios no autenticados para permitir el bootstrap inicial de nodos."
@@ -363,7 +363,7 @@ def build_m01(slides):
                 "solution": {
                     "steps": [
                         {"title": "Listado de tokens", "code": "sudo kubeadm token list 2>/dev/null || echo 'Ejecutar en nodo con kubeadm'", "desc": "Lista tokens activos con su TTL (típicamente 24h)."},
-                        {"title": "Generación de nuevo comando de join", "code": "sudo kubeadm token create --print-join-command 2>/dev/null || echo 'kubeadm join <ip>:6443 --token <tok> --discovery-token-ca-cert-hash sha256:<hash>'", "desc": "Imprime el comando listo para pegar en el worker."}
+                        {"title": "Generación de nuevo comando de join", "code": "sudo kubeadm token create --print-join-command 2>/dev/null || \\\n  echo 'kubeadm join <control-plane-ip>:6443 --token <token> ...'", "desc": "Imprime el comando listo para pegar en el worker."}
                     ],
                     "gotcha": "Los tokens de kubeadm expiran a las 24 horas por seguridad. Si un worker se apaga y tarda días en arrancar, el token previo ya no servirá para nuevos uniones."
                 }
@@ -398,10 +398,10 @@ def build_m01(slides):
                 "constraints": "Devuelva el contexto original al terminar.",
                 "solution": {
                     "steps": [
-                        {"title": "Identificación de cluster y usuario activos", "code": "CLUSTER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}') && USER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}')", "desc": "Obtiene los nombres identificadores actuales."},
-                        {"title": "Creación del nuevo contexto", "code": "kubectl config set-context ctx-admin-lab --cluster=$CLUSTER --user=$USER --namespace=kube-system", "desc": "Registra el nuevo contexto apuntando a kube-system."},
+                        {"title": "Identificación de cluster y usuario activos", "code": "CLUSTER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}') && \\\n  USER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}')", "desc": "Obtiene los nombres identificadores actuales."},
+                        {"title": "Creación del nuevo contexto", "code": "kubectl config set-context ctx-admin-lab --cluster=$CLUSTER --user=$USER \\\n  --namespace=kube-system", "desc": "Registra el nuevo contexto apuntando a kube-system."},
                         {"title": "Conmutación y verificación", "code": "kubectl config use-context ctx-admin-lab && kubectl config current-context", "desc": "Cambia el contexto activo."},
-                        {"title": "Restauración del contexto previo", "code": "kubectl config use-context - 2>/dev/null || kubectl config use-context $CLUSTER", "desc": "Restaura el contexto de trabajo inicial."}
+                        {"title": "Restauración del contexto previo", "code": "kubectl config use-context - 2>/dev/null || \\\n  kubectl config use-context $CLUSTER", "desc": "Restaura el contexto de trabajo inicial."}
                     ],
                     "gotcha": "Herramientas de ecosistema como `kubectx` y `kubens` automatizan esta tarea, pero en el examen CKA oficial solo dispondrá de la CLI nativa de kubectl."
                 }
