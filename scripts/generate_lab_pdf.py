@@ -289,6 +289,101 @@ def generate_unified_html():
     h.append("</body></html>")
     return "\n".join(h)
 
+def _decode_tj_text(operand, char_map):
+    """Decodes a PDF Tj string operand using the font's ToUnicode char_map."""
+    return "".join(char_map.get(ch, ch) for ch in str(operand))
+
+
+def fix_pdf_code_indentation(writer):
+    """
+    Wraps the first glyph of each indented monospace code line in a PDF
+    /Span << /ActualText (...) >> BDC ... EMC block so PDF viewers preserve
+    leading spaces when copying and pasting code blocks.
+    """
+    from pypdf.generic import ContentStream, NameObject, DictionaryObject, TextStringObject
+    from pypdf._cmap import build_char_map
+
+    fixed_lines = 0
+    for page in writer.pages:
+        fonts = page.get("/Resources", {}).get("/Font", {})
+        mono_maps = {}
+        for font_key, font_ref in fonts.items():
+            base_font = str(font_ref.get_object().get("/BaseFont", ""))
+            if any(m in base_font for m in ("Cousine", "JetBrains", "Mono", "Courier", "Consolas")):
+                _, _, _, char_map, _ = build_char_map(font_key, 200, page)
+                mono_maps[font_key] = char_map
+        if not mono_maps:
+            continue
+
+        cs = ContentStream(page.get_contents(), writer)
+        ops = cs.operations
+
+        segments = []
+        i = 0
+        while i < len(ops):
+            if ops[i][1] == b"BT":
+                start = i
+                i += 1
+                tf = None
+                tm = None
+                tjs = []
+                while i < len(ops) and ops[i][1] != b"ET":
+                    operands, op = ops[i]
+                    if op == b"Tf":
+                        tf = str(operands[0])
+                    elif op == b"Tm":
+                        tm = operands
+                    elif op == b"Tj":
+                        tjs.append((i, operands[0]))
+                    i += 1
+                segments.append(("BT", start, i, tf, tm, tjs))
+            else:
+                segments.append(("OP", i))
+            i += 1
+
+        wrap_tj_idx = {}
+        for s_idx in range(len(segments) - 1):
+            seg = segments[s_idx]
+            nxt = segments[s_idx + 1]
+            if seg[0] != "BT" or nxt[0] != "BT":
+                continue
+            _, _, _, tf1, tm1, tjs1 = seg
+            _, _, _, tf2, tm2, tjs2 = nxt
+            if tf1 not in mono_maps or tf2 not in mono_maps:
+                continue
+            if not tm1 or not tm2 or not tjs1 or not tjs2:
+                continue
+            if abs(float(tm1[5]) - float(tm2[5])) >= 2.0:
+                continue
+            leading_text = "".join(_decode_tj_text(opnd, mono_maps[tf1]) for _, opnd in tjs1)
+            if not leading_text or any(ch != " " for ch in leading_text):
+                continue
+            first_op_idx, first_opnd = tjs2[0]
+            first_char = _decode_tj_text(first_opnd, mono_maps[tf2])
+            if first_char:
+                wrap_tj_idx[first_op_idx] = leading_text + first_char
+                fixed_lines += 1
+
+        if wrap_tj_idx:
+            new_ops = []
+            for idx, item in enumerate(ops):
+                if idx in wrap_tj_idx:
+                    actual = wrap_tj_idx[idx]
+                    new_ops.append((
+                        [NameObject("/Span"), DictionaryObject({NameObject("/ActualText"): TextStringObject(actual)})],
+                        b"BDC",
+                    ))
+                    new_ops.append(item)
+                    new_ops.append(([], b"EMC"))
+                else:
+                    new_ops.append(item)
+            cs.operations = new_ops
+            page.replace_contents(cs)
+
+    print(f"Preserved indentation on {fixed_lines} code lines via PDF ActualText.")
+    return fixed_lines
+
+
 def add_pdf_bookmarks(pdf_path):
     """Injects a rich 3-level hierarchical bookmark outline into the PDF using pypdf."""
     try:
@@ -301,6 +396,7 @@ def add_pdf_bookmarks(pdf_path):
     reader = pypdf.PdfReader(pdf_path)
     writer = pypdf.PdfWriter()
     writer.append(reader)
+    fix_pdf_code_indentation(writer)
 
     def get_page(target_id):
         if not target_id:
